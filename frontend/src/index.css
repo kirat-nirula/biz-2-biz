@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-mint: #00c49a;
+  --color-brand-mint-dark: #00a380;
+  --color-brand-dark: #070b14;
+  --color-brand-darker: #04060a;
+  --color-brand-light: #f5fcfb;
+  --color-brand-glass: color-mix(in srgb, white 40%, transparent);
+  --color-brand-glass-dark: color-mix(in srgb, #070b14 60%, transparent);
+  --shadow-antigravity: 0 30px 60px -10px rgba(0, 0, 0, 0.08);
+}
+
+@layer base {
+  body {
+    @apply bg-brand-light text-slate-800 font-sans antialiased overflow-x-hidden;
+  }
+}
+
+@layer utilities {
+  .glass-card {
+    @apply bg-white/60 backdrop-blur-xl border border-white/80 shadow-antigravity rounded-3xl transition-transform duration-500 will-change-transform;
+  }
+  
+  .glass-card-dark {
+    @apply bg-brand-dark/80 backdrop-blur-2xl border border-white/10 shadow-antigravity rounded-3xl transition-transform duration-500 will-change-transform;
+  }
+  
+  .isometric-view {
+    transform: rotateX(55deg) rotateZ(-45deg);
+    transform-style: preserve-3d;
+  }
+  
+  .isometric-hover:hover {
+    transform: rotateX(55deg) rotateZ(-45deg) translateZ(30px);
+  }
+}
+
