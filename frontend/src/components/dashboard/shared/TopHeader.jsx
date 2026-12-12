@@ -1,132 +1,215 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Bell, MessageSquare, User, LogOut, Settings, ChevronDown, Monitor, Search as SearchIcon, X, Check, Package, FileText, Info } from 'lucide-react';
+import {
+  Search,
+  Bell,
+  MessageSquare,
+  User,
+  LogOut,
+  Settings,
+  ChevronDown,
+  Menu,
+  Package,
+  FileText,
+  Info,
+  Plus,
+  CheckCheck,
+} from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useNotifications } from '../../../hooks/useNotifications';
 import { useMessages } from '../../../hooks/useMessages';
 import { timeAgo } from '../../../utils/exportCSV';
 import { useNavigate, useLocation } from 'react-router-dom';
 
-const TopHeader = () => {
+const ROUTE_TITLES = {
+  '/dashboard/buyer': 'Overview',
+  '/dashboard/buyer/suppliers': 'Marketplace',
+  '/dashboard/buyer/rfqs': 'Quotes & RFQs',
+  '/dashboard/buyer/orders': 'Purchase Orders',
+  '/dashboard/buyer/wishlist': 'Saved Wishlist',
+  '/dashboard/buyer/messages': 'Messages',
+  '/dashboard/seller': 'Overview',
+  '/dashboard/seller/products': 'Product Catalog',
+  '/dashboard/seller/inquiries': 'Buyer Inquiries',
+  '/dashboard/seller/orders': 'Fulfillment Orders',
+  '/dashboard/seller/customers': 'Customers',
+  '/dashboard/seller/messages': 'Messages',
+  '/dashboard/settings': 'Settings',
+  '/dashboard/profile': 'Settings',
+};
+
+const TopHeader = ({ onOpenPalette, onOpenSidebar }) => {
   const { user, profile, signOut } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const { conversations } = useMessages();
   const navigate = useNavigate();
   const location = useLocation();
+  const role = profile?.role || (location.pathname.includes('/seller') ? 'seller' : 'buyer');
+  const isSeller = role === 'seller';
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
-  // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (notifRef.current && !notifRef.current.contains(event.target)) setNotifOpen(false);
       if (profileRef.current && !profileRef.current.contains(event.target)) setProfileOpen(false);
     };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const totalConversationsUnread = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
-
-  const handleSearch = (e) => {
-    if (e.key === 'Enter' && searchQuery.trim()) {
-      // Logic for global search redirection
-      const prefix = location.pathname.includes('/buyer/') ? '/dashboard/buyer/' : '/dashboard/seller/';
-      if (searchQuery.toLowerCase().includes('order')) navigate(`${prefix}orders`);
-      else if (searchQuery.toLowerCase().includes('rfq')) navigate(`${prefix}rfqs`);
-      else if (location.pathname.includes('/seller')) navigate('/dashboard/seller/products');
-      else navigate('/dashboard/buyer/suppliers');
-      setSearchOpen(false);
-    }
-  };
+  const pageTitle = ROUTE_TITLES[location.pathname] || 'Dashboard';
+  const displayName = profile?.company_name || user?.email?.split('@')[0] || 'Account';
 
   return (
-    <header className="h-18 lg:h-20 bg-white/80 backdrop-blur-md border-b border-white/80 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-[60] shadow-sm">
-      {/* Mobile Search Toggle / Title */}
-      <div className="flex items-center gap-4 lg:w-96">
-        <h2 className="text-xl font-extrabold text-slate-800 tracking-tight lg:hidden">Dashboard</h2>
-        
-        {/* Desktop Search Bar */}
-        <div className="hidden lg:flex items-center w-full px-4 py-2 bg-slate-50 border border-slate-100 rounded-xl focus-within:border-brand-mint/50 focus-within:ring-2 ring-brand-mint/10 transition-all">
-          <Search size={18} className="text-slate-400 mr-2" />
-          <input 
-            type="text" 
-            placeholder="Search documents, products..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={handleSearch}
-            className="bg-transparent border-none outline-none text-sm font-medium text-slate-600 w-full placeholder:text-slate-400"
-          />
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-2 lg:gap-5">
-        {/* Global Search Mobile */}
-        <button 
-          onClick={() => setSearchOpen(true)}
-          className="lg:hidden p-2 text-slate-500 hover:bg-slate-50 rounded-xl transition-colors"
+    <header className="h-16 bg-white border-b border-brand-dark/10 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-[60] shrink-0">
+      {/* Left: Mobile Menu + Current Section + Command Search */}
+      <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
+        <button
+          type="button"
+          onClick={onOpenSidebar}
+          aria-label="Open navigation menu"
+          className="lg:hidden size-10 flex items-center justify-center rounded-xl bg-surface-subtle border border-brand-dark/10 text-brand-dark hover:bg-surface-muted shrink-0"
         >
-          <Search size={22} />
+          <Menu size={19} />
         </button>
 
-        {/* Notifications */}
+        <span className="hidden md:inline-flex items-center font-display font-bold text-sm text-brand-dark shrink-0 pr-3 border-r border-brand-dark/10">
+          {pageTitle}
+        </span>
+
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="btn-tactile flex items-center justify-between flex-1 max-w-md px-3.5 py-2 bg-surface-subtle border border-brand-dark/10 rounded-xl hover:border-brand-mint/60 hover:bg-white text-left group min-w-0"
+        >
+          <span className="flex items-center text-xs sm:text-[13px] font-medium text-brand-dark/50 group-hover:text-brand-dark/75 truncate">
+            <Search size={15} className="text-brand-dark/40 mr-2.5 shrink-0" />
+            <span className="truncate">Search workspace...</span>
+          </span>
+          <kbd className="hidden sm:inline-block px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand-dark/55 bg-white border border-brand-dark/12 rounded-md ml-2 shrink-0">
+            Ctrl K
+          </kbd>
+        </button>
+      </div>
+
+      {/* Right: Primary Shortcut + Notifications + Messages + Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 ml-3 shrink-0">
+        <button
+          type="button"
+          onClick={() => navigate(isSeller ? '/dashboard/seller/products' : '/dashboard/buyer/rfqs')}
+          className="btn-tactile hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-mint hover:bg-brand-mint-dark text-white text-xs font-semibold shadow-xs"
+        >
+          <Plus size={15} />
+          <span>{isSeller ? 'Add SKU' : 'New RFQ'}</span>
+        </button>
+
+        {/* Notifications Popover */}
         <div className="relative" ref={notifRef}>
-          <button 
-            onClick={() => { setNotifOpen(!notifOpen); setProfileOpen(false); }}
-            className={`p-2 lg:p-2.5 rounded-xl transition-all relative ${notifOpen ? 'bg-brand-mint/10 text-brand-mint' : 'text-slate-500 hover:bg-slate-50'}`}
+          <button
+            type="button"
+            onClick={() => {
+              setNotifOpen((prev) => !prev);
+              setProfileOpen(false);
+            }}
+            aria-label="Notifications"
+            aria-expanded={notifOpen}
+            className={`btn-tactile size-10 rounded-xl flex items-center justify-center relative ${
+              notifOpen
+                ? 'bg-brand-sage-soft text-brand-mint-dark'
+                : 'text-brand-dark/65 hover:bg-surface-subtle hover:text-brand-dark'
+            }`}
           >
-            <Bell size={22} />
+            <Bell size={18} />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 border-2 border-white rounded-full text-[10px] text-white font-black flex items-center justify-center">
-                {unreadCount}
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-red-500 border-2 border-white rounded-full font-mono text-[9px] text-white font-bold flex items-center justify-center tabular-nums">
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
-          {/* Notifications Dropdown */}
           {notifOpen && (
-            <div className="absolute right-0 mt-3 w-80 lg:w-96 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
-              <div className="px-5 py-3 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
-                <span className="text-sm font-black text-slate-800 uppercase tracking-widest">Notifications</span>
+            <div className="popover-surface absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-brand-dark/12 overflow-hidden z-[110]">
+              <div className="px-4 py-3 border-b border-brand-dark/8 flex items-center justify-between bg-surface-subtle">
+                <div className="flex items-center gap-2">
+                  <span className="font-display font-bold text-sm text-brand-dark">Notifications</span>
+                  {unreadCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-brand-mint/12 text-brand-mint-dark font-mono text-[10px] font-bold tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </div>
                 {unreadCount > 0 && (
-                  <button onClick={markAllAsRead} className="text-[10px] font-black text-brand-mint uppercase tracking-widest hover:underline">Mark all read</button>
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-mint-dark hover:underline"
+                  >
+                    <CheckCheck size={13} />
+                    Mark all read
+                  </button>
                 )}
               </div>
-              <div className="max-h-96 overflow-y-auto">
+
+              <div className="max-h-88 overflow-y-auto ledger-scroll divide-y divide-brand-dark/6">
                 {notifications.length === 0 ? (
-                  <div className="px-10 py-12 text-center">
-                    <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                      <Bell size={20} className="text-slate-300" />
+                  <div className="px-6 py-10 text-center">
+                    <div className="size-10 rounded-xl bg-surface-subtle border border-brand-dark/8 flex items-center justify-center text-brand-dark/35 mx-auto mb-2.5">
+                      <Bell size={18} />
                     </div>
-                    <p className="text-sm font-bold text-slate-400">All caught up!</p>
+                    <p className="text-xs font-semibold text-brand-dark/70">No notifications yet</p>
+                    <p className="text-[11px] text-brand-dark/45 mt-1">
+                      Alerts for RFQs, quotes, and orders will appear here.
+                    </p>
                   </div>
                 ) : (
-                  notifications.map(n => (
-                    <div 
-                      key={n.id} 
-                      onClick={() => { if (!n.is_read) markAsRead(n.id); if (n.link) navigate(n.link); setNotifOpen(false); }}
-                      className={`px-5 py-4 hover:bg-slate-50 cursor-pointer transition-colors relative flex gap-3 ${!n.is_read ? 'bg-brand-mint/5' : ''}`}
+                  notifications.map((n) => (
+                    <button
+                      type="button"
+                      key={n.id}
+                      onClick={() => {
+                        if (!n.is_read) markAsRead(n.id);
+                        if (n.link) navigate(n.link);
+                        setNotifOpen(false);
+                      }}
+                      className={`w-full text-left px-4 py-3.5 hover:bg-surface-subtle transition-colors flex items-start gap-3 ${
+                        !n.is_read ? 'bg-brand-sage-soft/45' : ''
+                      }`}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                        n.type === 'order' ? 'bg-blue-50 border-blue-100 text-blue-500' : 
-                        n.type === 'rfq' ? 'bg-brand-mint/10 border-brand-mint/20 text-brand-mint' : 
-                        'bg-slate-50 border-slate-100 text-slate-500'
-                      }`}>
-                        {n.type === 'order' ? <Package size={18} /> : n.type === 'rfq' ? <FileText size={18} /> : <Info size={18} />}
+                      <div className="size-9 rounded-xl bg-white border border-brand-dark/10 flex items-center justify-center shrink-0 text-brand-mint-dark">
+                        {n.type === 'order' ? (
+                          <Package size={15} />
+                        ) : n.type === 'rfq' ? (
+                          <FileText size={15} />
+                        ) : (
+                          <Info size={15} />
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-bold text-slate-800 leading-tight truncate">{n.title}</h4>
-                        <p className="text-xs text-slate-500 font-medium leading-relaxed mt-0.5 line-clamp-2">{n.message}</p>
-                        <p className="text-[10px] text-slate-400 font-bold mt-1.5 uppercase tracking-tighter">{timeAgo(n.created_at)}</p>
+                        <p className="text-xs font-bold text-brand-dark truncate">{n.title}</p>
+                        <p className="text-xs text-brand-dark/65 mt-0.5 line-clamp-2 leading-relaxed">
+                          {n.message}
+                        </p>
+                        <p className="font-mono text-[10px] text-brand-dark/45 mt-1">
+                          {timeAgo(n.created_at)}
+                        </p>
                       </div>
-                      {!n.is_read && <div className="absolute top-4 right-5 w-2 h-2 bg-brand-mint rounded-full" />}
-                    </div>
+                      {!n.is_read && <span className="size-2 bg-brand-mint rounded-full mt-1.5 shrink-0" />}
+                    </button>
                   ))
                 )}
               </div>
@@ -135,99 +218,97 @@ const TopHeader = () => {
         </div>
 
         {/* Messages Shortcut */}
-        <button className="p-2 lg:p-2.5 rounded-xl text-slate-500 hover:bg-slate-50 transition-all relative">
-          <MessageSquare size={22} />
+        <button
+          type="button"
+          onClick={() => navigate(`/dashboard/${role}/messages`)}
+          aria-label="Open Messages"
+          className="btn-tactile size-10 rounded-xl flex items-center justify-center text-brand-dark/65 hover:bg-surface-subtle hover:text-brand-dark relative"
+        >
+          <MessageSquare size={18} />
           {totalConversationsUnread > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-blue-500 border-2 border-white rounded-full text-[10px] text-white font-black flex items-center justify-center">
-              {totalConversationsUnread}
+            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-brand-navy border-2 border-white rounded-full font-mono text-[9px] text-white font-bold flex items-center justify-center tabular-nums">
+              {totalConversationsUnread > 9 ? '9+' : totalConversationsUnread}
             </span>
           )}
         </button>
 
-        {/* Separator */}
-        <div className="h-8 w-[1px] bg-slate-100 mx-1 hidden lg:block" />
-
-        {/* Profile Dropdown */}
+        {/* Profile Popover */}
         <div className="relative" ref={profileRef}>
-          <button 
-            onClick={() => { setProfileOpen(!profileOpen); setNotifOpen(false); }}
-            className={`flex items-center gap-2 lg:gap-3 p-1 pl-1 lg:pl-2 rounded-xl transition-all ${profileOpen ? 'bg-slate-800 text-white' : 'hover:bg-slate-50'}`}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileOpen((prev) => !prev);
+              setNotifOpen(false);
+            }}
+            aria-expanded={profileOpen}
+            className="btn-tactile flex items-center gap-2 p-1 pr-2 rounded-xl border border-transparent hover:border-brand-dark/10 hover:bg-surface-subtle"
           >
-            <div className="hidden lg:block text-right">
-              <p className="text-xs font-black uppercase tracking-widest opacity-60">Admin</p>
-              <p className="text-sm font-extrabold truncate max-w-[120px]">{profile?.company_name || user?.email?.split('@')[0]}</p>
+            <div className="size-8 rounded-lg bg-brand-navy text-brand-mint-bright font-display font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt={displayName} className="size-full object-cover" />
+              ) : (
+                displayName.charAt(0).toUpperCase()
+              )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-mint to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow-sm">
-              {profile?.company_name?.charAt(0) || 'U'}
+            <div className="hidden xl:block text-left">
+              <p className="text-xs font-semibold text-brand-dark truncate max-w-[130px] leading-tight">
+                {displayName}
+              </p>
+              <p className="font-mono text-[9.5px] uppercase tracking-wider text-brand-dark/50">
+                {role}
+              </p>
             </div>
-            <ChevronDown size={14} className={`hidden lg:block transition-transform duration-300 ${profileOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              size={14}
+              className={`hidden sm:block text-brand-dark/45 transition-transform duration-150 ${
+                profileOpen ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-3 w-64 bg-white rounded-2xl shadow-2xl border border-slate-100 py-3 animate-in fade-in slide-in-from-top-2 duration-200 z-[100]">
-              <div className="px-5 py-2 lg:hidden border-b border-slate-50 mb-2 pb-4">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Account</p>
-                <p className="text-sm font-black text-slate-800">{profile?.company_name || user?.email}</p>
+            <div className="popover-surface absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-brand-dark/12 py-1.5 z-[110]">
+              <div className="px-4 py-2.5 border-b border-brand-dark/8">
+                <p className="text-xs font-bold text-brand-dark truncate">{displayName}</p>
+                <p className="text-[11px] text-brand-dark/55 truncate mt-0.5">{user?.email}</p>
               </div>
-              <div className="px-5 py-2">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Manage</p>
-                <button 
-                  onClick={() => { navigate('/dashboard/settings'); setProfileOpen(false); }}
-                  className="w-full flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 transition-colors text-sm font-bold text-slate-600"
+              <div className="p-1.5 flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/dashboard/settings');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-xl hover:bg-surface-subtle text-xs font-semibold text-brand-dark/80 transition-colors"
                 >
-                  <Settings size={18} /> Settings
+                  <Settings size={14} className="text-brand-dark/50" /> Business Settings
                 </button>
-                <button 
-                  onClick={() => { navigate('/dashboard/profile'); setProfileOpen(false); }}
-                  className="w-full flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 transition-colors text-sm font-bold text-slate-600"
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/dashboard/profile');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-xl hover:bg-surface-subtle text-xs font-semibold text-brand-dark/80 transition-colors"
                 >
-                  <User size={18} /> Edit Profile
+                  <User size={14} className="text-brand-dark/50" /> Company Profile
                 </button>
-              </div>
-              <div className="h-[1px] bg-slate-50 my-2" />
-              <div className="px-5 py-2">
-                <button 
-                  onClick={signOut}
-                  className="w-full flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-red-50 transition-colors text-sm font-bold text-red-500"
+                <div className="h-px bg-brand-dark/8 my-1" />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    navigate('/');
+                  }}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-xl hover:bg-red-50 text-xs font-semibold text-red-600 transition-colors"
                 >
-                  <LogOut size={18} /> Sign Out
+                  <LogOut size={14} /> Sign Out
                 </button>
               </div>
             </div>
           )}
         </div>
       </div>
-
-      {/* Fullscreen Search Overlay Mobile */}
-      {searchOpen && (
-        <div className="fixed inset-0 z-[200] bg-white flex flex-col p-6 animate-in fade-in duration-200">
-          <div className="flex items-center gap-4 mb-8">
-            <SearchIcon size={24} className="text-brand-mint" />
-            <input 
-              autoFocus
-              type="text" 
-              placeholder="Search everything..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={handleSearch}
-              className="flex-1 bg-transparent border-none outline-none text-xl font-bold text-slate-800 placeholder:text-slate-300"
-            />
-            <button onClick={() => setSearchOpen(false)} className="p-2 bg-slate-50 rounded-xl text-slate-400 hover:text-slate-600">
-              <X size={20} />
-            </button>
-          </div>
-          <div className="flex flex-col gap-6">
-            <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Suggestions</h4>
-            <div className="grid grid-cols-2 gap-3">
-              {['Orders', 'Products', 'Suppliers', 'Quotes', 'Messages', 'Settings'].map(item => (
-                <button key={item} className="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100 font-bold text-slate-700 text-sm">
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

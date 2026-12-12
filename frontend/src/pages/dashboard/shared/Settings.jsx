@@ -1,221 +1,434 @@
-import React, { useState } from 'react';
-import { User, Building2, Mail, Shield, Bell, Lock, Save, Camera, Globe, Trash2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import {
+  User,
+  Building2,
+  Shield,
+  Bell,
+  Lock,
+  Save,
+  Camera,
+  Globe,
+  LogOut,
+  FileText,
+  CheckCircle2,
+  MapPin,
+} from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { useProfile } from '../../../hooks/useProfile';
+import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 
-const Settings = () => {
-  const { user, profile } = useAuth();
-  const { updateProfile } = useProfile();
+const NOTIF_OPTIONS = [
+  { key: 'rfqs', title: 'RFQ Activity', desc: 'Alerts when new RFQs arrive or supplier quotes are submitted.' },
+  { key: 'orders', title: 'Order Updates', desc: 'Status updates for processing, shipping, and delivery.' },
+  { key: 'messages', title: 'Direct Messages', desc: 'Notifications for new buyer or supplier messages.' },
+];
+
+const SettingsContent = ({ user, profile, signOut }) => {
+  const { updateProfile } = useProfile(user?.id);
   const toast = useToast();
+  const avatarInputRef = useRef(null);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     company_name: profile?.company_name || '',
     full_name: profile?.full_name || '',
+    gst_number: profile?.gst_number || user?.user_metadata?.gst_number || '',
     website: profile?.website || '',
     bio: profile?.bio || '',
-    location: profile?.location || 'India',
-  });
+    location: profile?.location || '',
+    avatar_url: profile?.avatar_url || '',
+  }));
 
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
 
-  const handleSave = async () => {
+  const prefKey = `biz_notif_prefs_${user?.id || 'default'}`;
+  const [notifPrefs, setNotifPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(prefKey);
+      return saved ? JSON.parse(saved) : { rfqs: true, orders: true, messages: true };
+    } catch {
+      return { rfqs: true, orders: true, messages: true };
+    }
+  });
+
+  const handleSave = async (e) => {
+    e?.preventDefault();
     setSaving(true);
-    const { error } = await updateProfile(formData);
-    if (error) toast.error(`Failed to update: ${error}`);
-    else toast.success('Profile updated successfully!');
+    const { error } = await updateProfile(user?.id, formData);
+    if (error) toast.error(`Failed to update profile: ${error}`);
+    else toast.success('Business profile saved.');
     setSaving(false);
   };
 
+  const handleAvatarChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Only PNG, JPEG, or WebP images are allowed.');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      toast.error('Logo image must be under 512KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      setFormData((prev) => ({ ...prev, avatar_url: dataUrl }));
+      const { error } = await updateProfile(user?.id, { avatar_url: dataUrl });
+      if (error) toast.error(error);
+      else toast.success('Company logo updated.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleToggleNotif = (key, title) => {
+    setNotifPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(prefKey, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      toast.info(`${title} ${next[key] ? 'enabled' : 'disabled'}.`);
+      return next;
+    });
+  };
+
+  const handleSignOutConfirm = async () => {
+    setConfirmSignOutOpen(false);
+    await signOut();
+    toast.info('Signed out of your session.');
+  };
+
   const tabs = [
-    { id: 'profile', name: 'Profile', icon: <User size={18} /> },
-    { id: 'security', name: 'Security', icon: <Lock size={18} /> },
-    { id: 'notifications', name: 'Notifications', icon: <Bell size={18} /> },
+    { id: 'profile', name: 'Company Profile', icon: <Building2 size={16} /> },
+    { id: 'notifications', name: 'Notifications', icon: <Bell size={16} /> },
+    { id: 'security', name: 'Session & Access', icon: <Lock size={16} /> },
   ];
 
+  const isValidGst = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(
+    formData.gst_number || ''
+  );
+
   return (
-    <div className="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-20">
+    <div className="flex flex-col gap-6 w-full max-w-5xl">
       <div>
-        <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Settings</h1>
-        <p className="text-slate-500 font-medium">Manage your account preferences and business profile</p>
+        <h1 className="font-display font-bold text-2xl sm:text-3xl text-brand-dark">Settings</h1>
+        <p className="text-xs sm:text-sm text-brand-dark/60 mt-1">
+          Manage your organization details, GSTIN verification, and workspace preferences
+        </p>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Sidebar Tabs */}
-        <div className="w-full lg:w-64 flex lg:flex-col gap-2 p-1 bg-slate-100/50 rounded-2xl shrink-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Tabs Rail */}
+        <div className="lg:col-span-3 ledger-panel p-2 flex lg:flex-col gap-1 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-3 px-5 py-3.5 rounded-xl font-bold text-sm transition-all ${
-                activeTab === tab.id 
-                  ? 'bg-white text-brand-mint shadow-sm' 
-                  : 'text-slate-500 hover:bg-white/50'
+              className={`btn-tactile flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs whitespace-nowrap transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-brand-navy text-white'
+                  : 'text-brand-dark/65 hover:bg-surface-subtle hover:text-brand-dark'
               }`}
             >
-              {tab.icon} {tab.name}
+              <span className={activeTab === tab.id ? 'text-brand-mint-bright' : 'text-brand-dark/45'}>
+                {tab.icon}
+              </span>
+              {tab.name}
             </button>
           ))}
         </div>
 
-        {/* Content Area */}
-        <div className="flex-1 glass-card p-8 lg:p-10 !rounded-3xl border border-white/80 shadow-sm">
+        {/* Main Settings Panel */}
+        <div className="lg:col-span-9 ledger-panel p-6 sm:p-7">
           {activeTab === 'profile' && (
-            <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-right-4 duration-500">
-              {/* Profile Header */}
-              <div className="flex flex-col sm:flex-row items-center gap-6 pb-8 border-b border-slate-100">
-                <div className="relative group">
-                  <div className="w-24 h-24 rounded-3xl bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden">
-                    {profile?.avatar_url ? (
-                      <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+            <form onSubmit={handleSave} className="flex flex-col gap-6">
+              {/* Organization Identity */}
+              <div className="flex flex-col sm:flex-row items-center sm:items-center gap-5 pb-6 border-b border-brand-dark/8">
+                <div className="relative">
+                  <div className="size-20 rounded-2xl bg-surface-subtle border border-brand-dark/12 flex items-center justify-center overflow-hidden">
+                    {formData.avatar_url ? (
+                      <img src={formData.avatar_url} alt="Company logo" className="size-full object-cover" />
                     ) : (
-                      <User size={40} className="text-slate-300" />
+                      <Building2 size={30} className="text-brand-dark/30" />
                     )}
                   </div>
-                  <button className="absolute -bottom-2 -right-2 p-2 bg-brand-mint text-white rounded-xl shadow-lg border-2 border-white hover:scale-110 transition-all">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    aria-label="Upload company logo"
+                    className="btn-tactile absolute -bottom-1.5 -right-1.5 size-8 bg-brand-mint hover:bg-brand-mint-dark text-white rounded-xl border-2 border-white flex items-center justify-center shadow-xs"
+                  >
                     <Camera size={14} />
                   </button>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
                 </div>
-                <div className="text-center sm:text-left">
-                  <h3 className="text-xl font-black text-slate-800 tracking-tight">{profile?.company_name || 'Business Name'}</h3>
-                  <p className="text-sm font-bold text-slate-400 mt-1 uppercase tracking-widest">{profile?.role} Account</p>
-                  <p className="text-xs font-medium text-slate-400 mt-1">{user?.email}</p>
+
+                <div className="text-center sm:text-left min-w-0">
+                  <h2 className="font-display font-bold text-lg text-brand-dark truncate">
+                    {formData.company_name || profile?.company_name || 'Organization Name'}
+                  </h2>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-brand-mint-dark font-semibold mt-0.5">
+                    {profile?.role || 'account'} workspace
+                  </p>
+                  <p className="text-xs text-brand-dark/55 mt-0.5 truncate">{user?.email}</p>
                 </div>
               </div>
 
-              {/* Form Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Full Name</label>
-                  <div className="flex items-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-brand-mint focus-within:bg-white transition-all">
-                    <User size={16} className="text-slate-400 mr-3" />
-                    <input 
-                      type="text" 
+              {/* Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="set-full-name" className="text-xs font-semibold text-brand-dark/75">
+                    Contact Person
+                  </label>
+                  <div className="relative">
+                    <User size={15} className="text-brand-dark/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="set-full-name"
+                      type="text"
                       value={formData.full_name}
-                      onChange={(e) => setFormData({...formData, full_name: e.target.value})}
-                      className="bg-transparent outline-none text-sm font-bold text-slate-700 w-full"
+                      onChange={(e) => setFormData((prev) => ({ ...prev, full_name: e.target.value }))}
+                      placeholder="Full name"
+                      className="ledger-input pl-10"
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Company Name</label>
-                  <div className="flex items-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-brand-mint focus-within:bg-white transition-all">
-                    <Building2 size={16} className="text-slate-400 mr-3" />
-                    <input 
-                      type="text" 
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="set-company" className="text-xs font-semibold text-brand-dark/75">
+                    Company Name
+                  </label>
+                  <div className="relative">
+                    <Building2 size={15} className="text-brand-dark/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="set-company"
+                      type="text"
                       value={formData.company_name}
-                      onChange={(e) => setFormData({...formData, company_name: e.target.value})}
-                      className="bg-transparent outline-none text-sm font-bold text-slate-700 w-full"
+                      onChange={(e) => setFormData((prev) => ({ ...prev, company_name: e.target.value }))}
+                      placeholder="Registered legal entity name"
+                      className="ledger-input pl-10"
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Website</label>
-                  <div className="flex items-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-brand-mint focus-within:bg-white transition-all">
-                    <Globe size={16} className="text-slate-400 mr-3" />
-                    <input 
-                      type="url" 
-                      value={formData.website}
-                      onChange={(e) => setFormData({...formData, website: e.target.value})}
-                      className="bg-transparent outline-none text-sm font-bold text-slate-700 w-full"
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="set-gst" className="text-xs font-semibold text-brand-dark/75">
+                      Business GSTIN
+                    </label>
+                    {isValidGst && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-brand-mint-dark bg-brand-sage-soft px-2 py-0.5 rounded-full border border-brand-mint/20">
+                        <CheckCircle2 size={10} /> Valid format
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <FileText size={15} className="text-brand-dark/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="set-gst"
+                      type="text"
+                      value={formData.gst_number}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          gst_number: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15),
+                        }))
+                      }
+                      placeholder="15-character GSTIN"
+                      maxLength={15}
+                      className="ledger-input pl-10 font-mono uppercase tracking-wider"
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Location</label>
-                  <div className="flex items-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-brand-mint focus-within:bg-white transition-all">
-                    <Globe size={16} className="text-slate-400 mr-3" />
-                    <select 
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="set-location" className="text-xs font-semibold text-brand-dark/75">
+                    City &amp; Region
+                  </label>
+                  <div className="relative">
+                    <MapPin size={15} className="text-brand-dark/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="set-location"
+                      type="text"
                       value={formData.location}
-                      onChange={(e) => setFormData({...formData, location: e.target.value})}
-                      className="bg-transparent outline-none text-sm font-bold text-slate-700 w-full"
-                    >
-                      <option>India</option>
-                      <option>USA</option>
-                      <option>Germany</option>
-                      <option>China</option>
-                    </select>
+                      onChange={(e) => setFormData((prev) => ({ ...prev, location: e.target.value }))}
+                      placeholder="e.g. Pune, Maharashtra"
+                      className="ledger-input pl-10"
+                    />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 md:col-span-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Company Bio / description</label>
-                  <textarea 
+
+                <div className="flex flex-col gap-1.5 md:col-span-2">
+                  <label htmlFor="set-website" className="text-xs font-semibold text-brand-dark/75">
+                    Website
+                  </label>
+                  <div className="relative">
+                    <Globe size={15} className="text-brand-dark/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="set-website"
+                      type="url"
+                      value={formData.website}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, website: e.target.value }))}
+                      placeholder="https://yourcompany.com"
+                      className="ledger-input pl-10"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5 md:col-span-2">
+                  <label htmlFor="set-bio" className="text-xs font-semibold text-brand-dark/75">
+                    Company Overview
+                  </label>
+                  <textarea
+                    id="set-bio"
                     value={formData.bio}
-                    onChange={(e) => setFormData({...formData, bio: e.target.value})}
-                    rows={4}
-                    className="p-5 bg-slate-50 border border-slate-200 rounded-2xl focus-within:border-brand-mint focus-within:bg-white transition-all outline-none text-sm font-bold text-slate-700 resize-none"
-                    placeholder="Tell us about your business..."
+                    onChange={(e) => setFormData((prev) => ({ ...prev, bio: e.target.value }))}
+                    rows={3}
+                    className="ledger-input resize-none"
+                    placeholder="Describe your product lines, manufacturing capabilities, or sourcing scope..."
                   />
                 </div>
               </div>
 
-              <div className="pt-6 border-t border-slate-100 flex justify-end">
-                <button 
-                  onClick={handleSave}
+              <div className="pt-5 border-t border-brand-dark/8 flex justify-end">
+                <button
+                  type="submit"
                   disabled={saving}
-                  className="px-8 py-3.5 bg-brand-mint text-white rounded-2xl font-black text-sm shadow-lg shadow-brand-mint/20 hover:bg-brand-mint/90 transition-all active:scale-95 flex items-center gap-2"
+                  className="btn-tactile inline-flex items-center gap-2 px-5 py-2.5 bg-brand-mint hover:bg-brand-mint-dark text-white rounded-xl font-semibold text-xs shadow-xs disabled:opacity-60"
                 >
-                  {saving ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><Save size={18} /> Save Changes</>}
+                  {saving ? (
+                    <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Save size={15} />
+                  )}
+                  <span>{saving ? 'Saving...' : 'Save Changes'}</span>
                 </button>
+              </div>
+            </form>
+          )}
+
+          {activeTab === 'notifications' && (
+            <div className="flex flex-col gap-4">
+              <div>
+                <h2 className="font-display font-bold text-lg text-brand-dark">Alert Preferences</h2>
+                <p className="text-xs text-brand-dark/55 mt-0.5">
+                  Control which operational alerts are highlighted in your workspace
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 mt-1">
+                {NOTIF_OPTIONS.map((item) => {
+                  const enabled = Boolean(notifPrefs[item.key]);
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-4 p-4 bg-surface-subtle border border-brand-dark/8 rounded-xl"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-brand-dark">{item.title}</p>
+                        <p className="text-xs text-brand-dark/55 mt-0.5">{item.desc}</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enabled}
+                        aria-label={item.title}
+                        onClick={() => handleToggleNotif(item.key, item.title)}
+                        className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${
+                          enabled ? 'bg-brand-mint' : 'bg-brand-dark/20'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-1 size-4 bg-white rounded-full shadow-xs transition-transform duration-150 ${
+                            enabled ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
           {activeTab === 'security' && (
-            <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="bg-orange-50 border border-orange-100 p-6 rounded-2xl flex gap-4">
-                <Shield className="text-orange-500 shrink-0" size={24} />
-                <div>
-                  <h4 className="text-sm font-black text-orange-800 uppercase tracking-widest mb-1">Two-Factor Authentication</h4>
-                  <p className="text-xs font-bold text-orange-600/70 leading-relaxed">2FA is currently disabled. We highly recommend enabling it for manufacturer accounts to secure your transactions.</p>
+            <div className="flex flex-col gap-6">
+              <div>
+                <h2 className="font-display font-bold text-lg text-brand-dark">Session &amp; Access</h2>
+                <p className="text-xs text-brand-dark/55 mt-0.5">
+                  Authentication status and active workspace credentials
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-subtle border border-brand-dark/8 flex items-start gap-3.5">
+                <div className="size-10 rounded-xl bg-brand-sage-soft border border-brand-mint/20 flex items-center justify-center text-brand-mint-dark shrink-0">
+                  <Shield size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-brand-dark">Signed in as {user?.email}</p>
+                  <p className="text-xs text-brand-dark/60 mt-1 leading-relaxed">
+                    Role: <span className="font-mono uppercase font-semibold text-brand-dark">{profile?.role || 'user'}</span> ·{' '}
+                    {profile?.verified
+                      ? 'GSTIN verified on profile.'
+                      : 'Add a valid 15-character GSTIN in Company Profile to display verified status.'}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-6">
+              <div className="pt-5 border-t border-brand-dark/8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-lg font-black text-slate-800 mb-2 tracking-tight">Login Credentials</h3>
-                  <p className="text-sm font-bold text-slate-400">Your registered email: <span className="text-slate-600">{user?.email}</span></p>
+                  <h3 className="font-display font-bold text-sm text-brand-dark">End Active Session</h3>
+                  <p className="text-xs text-brand-dark/55 mt-0.5">
+                    Sign out and clear stored access credentials on this browser.
+                  </p>
                 </div>
-                <button className="w-fit px-6 py-2.5 bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md hover:bg-slate-900 transition-all">
-                  Change Password
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOutOpen(true)}
+                  className="btn-tactile inline-flex items-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white rounded-xl font-semibold text-xs border border-red-200 self-start sm:self-auto"
+                >
+                  <LogOut size={14} /> Sign Out
                 </button>
               </div>
-
-              <div className="pt-8 border-t border-slate-100">
-                <h3 className="text-lg font-black text-red-500 mb-2 tracking-tight">Danger Zone</h3>
-                <p className="text-xs font-bold text-slate-400 mb-4">Deleting your account will permanently erase all products, RFQs, and order history.</p>
-                <button className="flex items-center gap-2 px-6 py-2.5 bg-red-50 text-red-500 rounded-xl font-black text-xs border border-red-100 hover:bg-red-500 hover:text-white transition-all">
-                  <Trash2 size={16} /> Delete Account
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'notifications' && (
-            <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-500">
-               <h3 className="text-lg font-black text-slate-800 mb-4 tracking-tight">Email Notifications</h3>
-               {[
-                 { title: 'New RFQ Requests', desc: 'Get notified when a buyer sends a direct inquiry.' },
-                 { title: 'Order Updates', desc: 'Alerts for shipping, delivery, and payment completion.' },
-                 { title: 'Marketplace Trends', desc: 'Weekly reports on trending products and sourcing demands.' },
-                 { title: 'Direct Messages', desc: 'Notifications for new customer chat messages.' }
-               ].map((item, idx) => (
-                 <div key={idx} className="flex items-center justify-between p-4 bg-slate-50/50 border border-slate-50 rounded-2xl">
-                   <div>
-                     <p className="text-sm font-black text-slate-800 tracking-tight">{item.title}</p>
-                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{item.desc}</p>
-                   </div>
-                   <div className="w-12 h-6 bg-brand-mint rounded-full relative shadow-inner cursor-pointer">
-                     <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-all" />
-                   </div>
-                 </div>
-               ))}
             </div>
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmSignOutOpen}
+        onClose={() => setConfirmSignOutOpen(false)}
+        onConfirm={handleSignOutConfirm}
+        title="Sign Out?"
+        message="This will end your current session and return you to the sign-in screen."
+        confirmLabel="Sign Out"
+        variant="danger"
+      />
     </div>
+  );
+};
+
+const Settings = () => {
+  const { user, profile, signOut } = useAuth();
+  return (
+    <SettingsContent
+      key={`${user?.id || 'anon'}-${profile?.gst_number || ''}`}
+      user={user}
+      profile={profile}
+      signOut={signOut}
+    />
   );
 };
 

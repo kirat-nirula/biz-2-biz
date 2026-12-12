@@ -1,47 +1,77 @@
 import React from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, HelpCircle, ShieldAlert } from 'lucide-react';
+import Modal from './Modal';
 
-const ConfirmDialog = ({ isOpen, onClose, onConfirm, title = 'Are you sure?', message = 'This action cannot be undone.', confirmLabel = 'Confirm', cancelLabel = 'Cancel', variant = 'danger' }) => {
-  if (!isOpen) return null;
+const VARIANT_CONFIG = {
+  danger: {
+    icon: <ShieldAlert size={20} />,
+    iconWrap: 'bg-red-50 border-red-200 text-red-600',
+    button: 'bg-red-600 hover:bg-red-700 text-white',
+  },
+  warning: {
+    icon: <AlertTriangle size={20} />,
+    iconWrap: 'bg-amber-50 border-amber-200 text-amber-600',
+    button: 'bg-amber-600 hover:bg-amber-700 text-white',
+  },
+  primary: {
+    icon: <HelpCircle size={20} />,
+    iconWrap: 'bg-brand-sage-soft border-brand-mint/25 text-brand-mint-dark',
+    button: 'bg-brand-mint hover:bg-brand-mint-dark text-white',
+  },
+};
 
-  const confirmColors = {
-    danger: 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/30',
-    warning: 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/30',
-    primary: 'bg-brand-mint hover:bg-brand-mint/90 text-white shadow-brand-mint/30',
-  };
+const ConfirmDialog = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title = 'Confirm Action',
+  message = 'This action cannot be undone.',
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  variant = 'danger',
+  loading = false,
+}) => {
+  const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.danger;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-      <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 flex flex-col gap-4 animate-in fade-in zoom-in duration-200">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
-            <AlertTriangle size={20} className="text-red-500" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold text-slate-800 text-lg leading-tight">{title}</h3>
-            <p className="text-sm text-slate-500 mt-1 font-medium">{message}</p>
-          </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 transition-colors rounded-lg hover:bg-slate-100">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex gap-3 mt-2">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="sm"
+      footer={
+        <>
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 transition-colors"
+            disabled={loading}
+            className="btn-tactile px-4 py-2.5 rounded-xl border border-brand-dark/12 bg-white text-brand-dark/80 hover:bg-surface-muted text-xs font-semibold disabled:opacity-50"
           >
             {cancelLabel}
           </button>
           <button
-            onClick={() => { onConfirm(); onClose(); }}
-            className={`flex-1 py-2.5 rounded-xl font-bold text-sm shadow-lg transition-all active:scale-[0.98] ${confirmColors[variant]}`}
+            type="button"
+            disabled={loading}
+            onClick={async () => {
+              await onConfirm?.();
+              onClose?.();
+            }}
+            className={`btn-tactile px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xs disabled:opacity-50 ${cfg.button}`}
           >
-            {confirmLabel}
+            {loading ? 'Processing...' : confirmLabel}
           </button>
+        </>
+      }
+    >
+      <div className="flex items-start gap-4">
+        <div className={`size-11 rounded-xl border flex items-center justify-center shrink-0 ${cfg.iconWrap}`}>
+          {cfg.icon}
+        </div>
+        <div className="min-w-0">
+          <h3 className="font-display font-bold text-lg text-brand-dark leading-snug">{title}</h3>
+          <p className="text-sm text-brand-dark/65 mt-1.5 leading-relaxed">{message}</p>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };
 

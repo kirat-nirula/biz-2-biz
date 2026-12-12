@@ -1,122 +1,187 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Package, 
-  ClipboardList, 
-  ShoppingCart, 
-  Users, 
-  Settings, 
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Package,
+  ClipboardList,
+  ShoppingCart,
+  Users,
+  Settings,
   LogOut,
   Star,
   FileSearch,
   Building2,
+  MessageSquare,
   X,
-  Zap
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useMessages } from '../../../hooks/useMessages';
 
-const NavItem = ({ icon, label, to, onClick }) => (
+const NavItem = ({ icon, label, to, badge, onClick }) => (
   <NavLink
     to={to}
+    end={to === '/dashboard/seller' || to === '/dashboard/buyer'}
     onClick={onClick}
     className={({ isActive }) => `
-      flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 group
-      ${isActive 
-        ? 'bg-brand-mint text-white shadow-lg shadow-brand-mint/20' 
-        : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}
+      btn-tactile flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl font-medium text-[13.5px] group
+      ${
+        isActive
+          ? 'bg-brand-mint text-white font-semibold shadow-[0_8px_20px_-6px_rgba(0,179,134,0.45)]'
+          : 'text-slate-300/85 hover:bg-white/8 hover:text-white'
+      }
     `}
   >
-    <span className="group-hover:scale-110 transition-transform">
-      {icon}
+    <span className="flex items-center gap-3 min-w-0">
+      <span className="shrink-0 opacity-90">{icon}</span>
+      <span className="truncate">{label}</span>
     </span>
-    {label}
+    {badge > 0 && (
+      <span className="px-2 py-0.5 font-mono text-[10px] font-bold rounded-full bg-white text-brand-navy tabular-nums shrink-0">
+        {badge}
+      </span>
+    )}
   </NavLink>
 );
 
 const DynamicSidebar = ({ onClose }) => {
-  const { profile, signOut } = useAuth();
-  const role = profile?.role || 'seller';
+  const { profile, user, signOut } = useAuth();
+  const { conversations } = useMessages();
+  const navigate = useNavigate();
+
+  const role = profile?.role === 'seller' ? 'seller' : 'buyer';
   const isSeller = role === 'seller';
+  const unreadMessages = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
 
   const sellerLinks = [
-    { label: 'Overview', icon: <LayoutDashboard size={20} />, to: '/dashboard/seller' },
-    { label: 'Products', icon: <Package size={20} />, to: '/dashboard/seller/products' },
-    { label: 'Inquiries', icon: <ClipboardList size={20} />, to: '/dashboard/seller/inquiries' },
-    { label: 'Orders', icon: <ShoppingCart size={20} />, to: '/dashboard/seller/orders' },
-    { label: 'Customers', icon: <Users size={20} />, to: '/dashboard/seller/customers' },
+    { label: 'Overview', icon: <LayoutDashboard size={17} />, to: '/dashboard/seller' },
+    { label: 'Product Catalog', icon: <Package size={17} />, to: '/dashboard/seller/products' },
+    { label: 'Buyer Inquiries', icon: <ClipboardList size={17} />, to: '/dashboard/seller/inquiries' },
+    { label: 'Fulfillment Orders', icon: <ShoppingCart size={17} />, to: '/dashboard/seller/orders' },
+    { label: 'Customers', icon: <Users size={17} />, to: '/dashboard/seller/customers' },
+    { label: 'Messages', icon: <MessageSquare size={17} />, to: '/dashboard/seller/messages', badge: unreadMessages },
   ];
 
   const buyerLinks = [
-    { label: 'Overview', icon: <LayoutDashboard size={20} />, to: '/dashboard/buyer' },
-    { label: 'Marketplace', icon: <Building2 size={20} />, to: '/dashboard/buyer/suppliers' },
-    { label: 'Quotes', icon: <FileSearch size={20} />, to: '/dashboard/buyer/rfqs' },
-    { label: 'My Orders', icon: <ShoppingCart size={20} />, to: '/dashboard/buyer/orders' },
-    { label: 'Wishlist', icon: <Star size={20} />, to: '/dashboard/buyer/wishlist' },
+    { label: 'Overview', icon: <LayoutDashboard size={17} />, to: '/dashboard/buyer' },
+    { label: 'Marketplace', icon: <Building2 size={17} />, to: '/dashboard/buyer/suppliers' },
+    { label: 'Quotes & RFQs', icon: <FileSearch size={17} />, to: '/dashboard/buyer/rfqs' },
+    { label: 'Purchase Orders', icon: <ShoppingCart size={17} />, to: '/dashboard/buyer/orders' },
+    { label: 'Saved Wishlist', icon: <Star size={17} />, to: '/dashboard/buyer/wishlist' },
+    { label: 'Messages', icon: <MessageSquare size={17} />, to: '/dashboard/buyer/messages', badge: unreadMessages },
   ];
 
   const links = isSeller ? sellerLinks : buyerLinks;
+  const displayName = profile?.company_name || user?.email?.split('@')[0] || 'My Workspace';
 
   return (
-    <div className="w-full h-full bg-slate-900 border-r border-white/5 flex flex-col shadow-2xl overflow-y-auto scrollbar-hide">
+    <div className="w-full h-full bg-brand-navy border-r border-white/10 flex flex-col overflow-y-auto ledger-scroll">
       {/* Brand Header */}
-      <div className="h-20 flex items-center justify-between px-8 border-b border-white/5 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-mint to-blue-500 flex items-center justify-center text-white font-black shadow-lg shadow-brand-mint/20">
-            <Zap size={20} fill="currentColor" />
+      <div className="h-16 flex items-center justify-between px-5 border-b border-white/8 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            navigate(`/dashboard/${role}`);
+            if (onClose) onClose();
+          }}
+          className="flex items-center gap-3 text-left group min-w-0"
+        >
+          <div className="size-9 rounded-xl bg-brand-darker border border-white/12 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 36 36" className="size-5" aria-hidden="true">
+              {[7, 12, 17, 22, 27].map((y, idx) => (
+                <rect
+                  key={y}
+                  x={idx === 0 || idx === 4 ? 8 : 4}
+                  y={y}
+                  width={idx === 0 || idx === 4 ? 20 : 28}
+                  height="2.4"
+                  rx="1.2"
+                  fill={idx % 2 === 0 ? '#00c896' : '#d3ebe3'}
+                />
+              ))}
+            </svg>
           </div>
-          <span className="text-white font-black text-xl tracking-tighter">ANTIGRAVITY</span>
-        </div>
+          <div className="min-w-0">
+            <span className="font-display font-extrabold text-white text-base tracking-tight block leading-none">
+              BIZ 2 BIZ
+            </span>
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-brand-mint-bright block mt-1">
+              {isSeller ? 'Seller Console' : 'Buyer Console'}
+            </span>
+          </div>
+        </button>
+
         {onClose && (
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="lg:hidden p-2 text-slate-500 hover:text-white transition-colors bg-white/5 rounded-lg"
+            aria-label="Close navigation"
+            className="lg:hidden size-9 flex items-center justify-center text-slate-400 hover:text-white bg-white/8 rounded-xl"
           >
             <X size={18} />
           </button>
         )}
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-4 py-8 flex flex-col gap-1">
-        <p className="px-4 text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2 opacity-50">Operations</p>
-        {links.map((link, idx) => (
-          <NavItem key={idx} {...link} onClick={onClose} />
+      {/* Navigation Links */}
+      <nav className="flex-1 px-3.5 py-5 flex flex-col gap-1" aria-label="Main navigation">
+        <p className="px-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400/75 mb-1.5">
+          Workspace
+        </p>
+        {links.map((link) => (
+          <NavItem key={link.to} {...link} onClick={onClose} />
         ))}
 
-        <div className="mt-8 flex flex-col gap-1 pt-8 border-t border-white/5">
-          <p className="px-4 text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2 opacity-50">Account</p>
-          <NavItem 
-            label="Settings" 
-            icon={<Settings size={20} />} 
-            to="/dashboard/settings" 
-            onClick={onClose} 
+        <div className="mt-6 pt-5 border-t border-white/8 flex flex-col gap-1">
+          <p className="px-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400/75 mb-1.5">
+            Account
+          </p>
+          <NavItem
+            label="Settings"
+            icon={<Settings size={17} />}
+            to="/dashboard/settings"
+            onClick={onClose}
           />
           <button
-            onClick={() => { signOut(); if (onClose) onClose(); }}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm text-slate-400 transition-all duration-300 hover:bg-red-500/10 hover:text-red-400 mt-1 group"
+            type="button"
+            onClick={async () => {
+              await signOut();
+              navigate('/');
+              if (onClose) onClose();
+            }}
+            className="btn-tactile flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-[13.5px] text-slate-400 hover:bg-red-500/12 hover:text-red-300 mt-0.5 text-left"
           >
-            <LogOut size={20} className="text-slate-500 group-hover:text-red-400 transition-colors" />
-            Sign Out
+            <LogOut size={17} className="shrink-0" />
+            <span>Sign Out</span>
           </button>
         </div>
       </nav>
 
-      {/* Profile Preview */}
-      <div className="p-4 mt-auto border-t border-white/5 bg-slate-950/30">
-        <div className="p-4 rounded-2xl bg-white/5 border border-white/5 flex items-center gap-3 group relative cursor-pointer hover:bg-white/10 transition-all">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-white font-bold border border-white/10">
-            {profile?.company_name?.[0] || 'A'}
+      {/* Organization Footer */}
+      <div className="p-3.5 mt-auto border-t border-white/8 bg-brand-darker/50">
+        <button
+          type="button"
+          onClick={() => {
+            navigate('/dashboard/settings');
+            if (onClose) onClose();
+          }}
+          className="btn-tactile w-full text-left p-2.5 rounded-xl bg-white/5 border border-white/8 hover:bg-white/10 flex items-center gap-3"
+        >
+          <div className="size-9 rounded-lg bg-brand-mint/18 border border-brand-mint/30 flex items-center justify-center text-brand-mint-bright font-display font-bold text-sm shrink-0 overflow-hidden">
+            {profile?.avatar_url ? (
+              <img src={profile.avatar_url} alt={displayName} className="size-full object-cover" />
+            ) : (
+              displayName.charAt(0).toUpperCase()
+            )}
           </div>
           <div className="flex flex-col min-w-0">
-            <p className="text-sm font-bold text-white truncate leading-tight group-hover:text-brand-mint transition-colors">
-              {profile?.company_name || 'Acme Corp'}
-            </p>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">
-              {role} Account
+            <p className="text-xs font-semibold text-white truncate">{displayName}</p>
+            <p className="font-mono text-[10px] text-slate-400 uppercase tracking-wider mt-0.5 inline-flex items-center gap-1 truncate">
+              {profile?.verified && <ShieldCheck className="size-3 text-brand-mint-bright shrink-0" />}
+              {profile?.verified ? 'GST Verified' : `${role} account`}
             </p>
           </div>
-        </div>
+        </button>
       </div>
     </div>
   );

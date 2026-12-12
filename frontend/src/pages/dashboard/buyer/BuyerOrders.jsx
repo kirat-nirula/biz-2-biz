@@ -1,18 +1,45 @@
 import React, { useState } from 'react';
-import { Search, Package, Truck, CheckCircle2, Clock, MapPin, ChevronRight, FileText, Download, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Search,
+  Package,
+  Truck,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  ChevronRight,
+  FileText,
+  Download,
+  X,
+  Star,
+  RotateCcw,
+  MessageSquare,
+  IndianRupee,
+} from 'lucide-react';
 import { useOrders } from '../../../hooks/useOrders';
+import { useMessages } from '../../../hooks/useMessages';
+import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../contexts/ToastContext';
+import MetricCard from '../../../components/dashboard/shared/MetricCard';
+import StatusBadge from '../../../components/ui/StatusBadge';
+import Modal from '../../../components/ui/Modal';
 import { TableRowSkeleton } from '../../../components/ui/Skeleton';
 import EmptyState from '../../../components/ui/EmptyState';
+import ReviewModal from '../../../components/dashboard/buyer/ReviewModal';
+import GSTInvoiceModal from '../../../components/dashboard/shared/GSTInvoiceModal';
 import { formatCurrency, formatDate, exportToCSV } from '../../../utils/exportCSV';
 
-const getStatusColor = (status) => {
-  switch(status) {
-    case 'delivered': return 'text-brand-mint border-brand-mint bg-brand-mint/10';
-    case 'shipped': return 'text-blue-500 border-blue-200 bg-blue-50';
-    case 'processing': return 'text-orange-500 border-orange-200 bg-orange-50';
-    default: return 'text-slate-400 border-slate-200 bg-slate-50';
-  }
+const STATUS_SUBTITLE = {
+  pending: 'Awaiting supplier confirmation',
+  processing: 'Preparing dispatch & quality check',
+  shipped: 'In transit with logistics carrier',
+  delivered: 'Delivered and completed',
+};
+
+const PAYMENT_LABELS = {
+  escrow: 'Escrow protected',
+  paid: 'Settled',
+  pending: 'Payment pending',
 };
 
 const OrderTimeline = ({ status }) => {
@@ -20,27 +47,43 @@ const OrderTimeline = ({ status }) => {
   const currentIdx = steps.indexOf(status);
 
   return (
-    <div className="flex flex-col gap-6 relative">
+    <div className="flex flex-col gap-5 relative">
       {steps.map((step, idx) => {
         const isCompleted = idx <= currentIdx;
         const isCurrent = idx === currentIdx;
         return (
-          <div key={step} className="flex gap-4 relative">
+          <div key={step} className="flex gap-3.5 relative">
             {idx !== steps.length - 1 && (
-              <div className={`absolute left-[11px] top-6 bottom-[-24px] w-0.5 ${isCompleted && idx < currentIdx ? 'bg-brand-mint' : 'bg-slate-100'}`} />
+              <div
+                className={`absolute left-[11px] top-6 bottom-[-20px] w-0.5 ${
+                  isCompleted && idx < currentIdx ? 'bg-brand-mint' : 'bg-brand-dark/10'
+                }`}
+              />
             )}
-            <div className={`w-6 h-6 rounded-full border-4 flex items-center justify-center z-10 shrink-0 transition-all ${
-              isCompleted ? 'bg-brand-mint border-white shadow-md' : 'bg-white border-slate-100'
-            }`}>
-              {isCompleted ? <CheckCircle2 size={12} className="text-white" /> : <div className="w-1.5 h-1.5 rounded-full bg-slate-200" />}
+            <div
+              className={`size-6 rounded-full border-2 flex items-center justify-center z-10 shrink-0 ${
+                isCompleted
+                  ? 'bg-brand-mint border-brand-mint text-white'
+                  : 'bg-white border-brand-dark/15'
+              }`}
+            >
+              {isCompleted ? (
+                <CheckCircle2 size={13} />
+              ) : (
+                <span className="size-1.5 rounded-full bg-brand-dark/25" />
+              )}
             </div>
-            <div className="flex flex-col">
-              <span className={`text-xs font-bold uppercase tracking-wider ${isCompleted ? 'text-slate-800' : 'text-slate-400'}`}>
+            <div className="flex flex-col min-w-0">
+              <span
+                className={`font-mono text-xs font-semibold uppercase tracking-wider ${
+                  isCompleted ? 'text-brand-dark' : 'text-brand-dark/40'
+                }`}
+              >
                 {step}
               </span>
               {isCurrent && (
-                <span className="text-[10px] font-semibold text-brand-mint bg-brand-mint/10 px-2 py-0.5 rounded-md mt-1 self-start">
-                  Estimated Arrival: 2 Days
+                <span className="text-[11px] font-medium text-brand-mint-dark mt-0.5">
+                  {STATUS_SUBTITLE[step] || step}
                 </span>
               )}
             </div>
@@ -51,81 +94,120 @@ const OrderTimeline = ({ status }) => {
   );
 };
 
-import ReviewModal from '../../../components/dashboard/buyer/ReviewModal';
-
-const OrderDetailsModal = ({ order, onClose }) => {
+const OrderDetailsModal = ({
+  order,
+  buyerLocation,
+  onClose,
+  onOpenInvoice,
+  onReorder,
+  onMessageSupplier,
+  reordering,
+}) => {
   const [reviewOpen, setReviewOpen] = useState(false);
   if (!order) return null;
+
+  const orderRef = order.order_code || order.id.slice(-8);
+  const paymentLabel = PAYMENT_LABELS[order.payment_status] || 'Standard B2B Terms';
+
   return (
     <>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
-        <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-8 flex flex-col md:flex-row gap-8 animate-in fade-in zoom-in duration-200" onClick={e => e.stopPropagation()}>
-          <div className="flex-1 flex flex-col gap-6">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-800 tracking-tight">Order #{order.id}</h2>
-                <p className="text-sm font-medium text-slate-500 mt-1">Placed on {formatDate(order.created_at)}</p>
-              </div>
-              <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400">
-                <X size={20} />
+      <Modal
+        isOpen={Boolean(order)}
+        onClose={onClose}
+        size="lg"
+        icon={<Package size={19} />}
+        title={`Order ${orderRef}`}
+        subtitle={`Placed on ${formatDate(order.created_at)}`}
+        headerExtra={<StatusBadge status={order.status} />}
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenInvoice(order)}
+                className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-brand-dark/12 bg-white text-brand-dark hover:bg-surface-muted text-xs font-semibold"
+              >
+                <FileText size={14} /> GST Invoice
               </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1">
-                  <Truck size={10} /> Supplier
-                </p>
-                <p className="text-sm font-bold text-slate-800">{order.vendor || 'Supplier'}</p>
-              </div>
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1">
-                  <MapPin size={10} /> Shipping To
-                </p>
-                <p className="text-sm font-bold text-slate-800">Your Company, Logistics Hub A</p>
-              </div>
-            </div>
-
-            <div className="border border-slate-100 rounded-2xl p-5 bg-white/50">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100">
-                  <Package size={24} className="text-slate-400" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-bold text-slate-800 leading-tight">{order.product_name}</h3>
-                  <p className="text-xs font-semibold text-slate-400">Quantity: {order.quantity}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-extrabold text-brand-mint">{formatCurrency(order.total_price)}</p>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Paid via Wallet</p>
-                </div>
-              </div>
-              <div className="flex gap-3 pt-4 border-t border-slate-100">
-                {order.status === 'delivered' ? (
-                  <button 
-                    onClick={() => setReviewOpen(true)}
-                    className="flex-1 py-2.5 bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-amber-600 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Star size={14} /> Review Supplier
-                  </button>
-                ) : (
-                  <button className="flex-1 py-2.5 bg-slate-50 text-slate-600 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-100 transition-colors">
-                    Download Invoice
-                  </button>
-                )}
-                <button className="flex-1 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-slate-900 transition-colors shadow-sm">
-                  Message Supplier
+              {order.seller_id && (
+                <button
+                  type="button"
+                  onClick={() => onMessageSupplier(order)}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-brand-dark/12 bg-white text-brand-dark hover:bg-surface-muted text-xs font-semibold"
+                >
+                  <MessageSquare size={14} /> Message Supplier
                 </button>
+              )}
+              {order.status === 'delivered' && order.seller_id && (
+                <button
+                  type="button"
+                  onClick={() => setReviewOpen(true)}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold"
+                >
+                  <Star size={14} /> Rate Supplier
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={reordering}
+              onClick={() => onReorder(order)}
+              className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-mint hover:bg-brand-mint-dark text-white text-xs font-semibold shadow-xs disabled:opacity-60"
+            >
+              <RotateCcw size={14} />
+              {reordering ? 'Reordering...' : 'Place Reorder'}
+            </button>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div className="md:col-span-7 flex flex-col gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-surface-subtle p-4 rounded-xl border border-brand-dark/8">
+                <p className="font-mono text-[10px] font-semibold text-brand-dark/50 uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <Truck size={11} /> Supplier
+                </p>
+                <p className="text-sm font-bold text-brand-dark">{order.vendor || 'Registered Supplier'}</p>
+              </div>
+              <div className="bg-surface-subtle p-4 rounded-xl border border-brand-dark/8">
+                <p className="font-mono text-[10px] font-semibold text-brand-dark/50 uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <MapPin size={11} /> Delivery Location
+                </p>
+                <p className="text-sm font-bold text-brand-dark">
+                  {order.shipping_address || buyerLocation || 'Not specified'}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-brand-dark/10 p-4 flex items-center gap-4">
+              <div className="size-12 rounded-xl bg-surface-subtle border border-brand-dark/8 flex items-center justify-center text-brand-mint-dark shrink-0">
+                <Package size={22} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-semibold text-brand-dark text-sm truncate">{order.product_name}</h3>
+                <p className="font-mono text-xs text-brand-dark/55 mt-0.5 tabular-nums">
+                  Quantity: {order.quantity}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="font-mono text-base font-bold text-brand-mint-dark tabular-nums">
+                  {formatCurrency(order.total_price)}
+                </p>
+                <p className="text-[11px] font-medium text-brand-dark/50 mt-0.5">{paymentLabel}</p>
               </div>
             </div>
           </div>
 
-          <div className="w-full md:w-56 flex flex-col gap-6">
-            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Tracking Status</h3>
+          <div className="md:col-span-5 md:border-l md:border-brand-dark/8 md:pl-6 flex flex-col gap-4">
+            <h3 className="font-mono text-[11px] font-semibold text-brand-dark/55 uppercase tracking-wider">
+              Fulfillment Timeline
+            </h3>
             <OrderTimeline status={order.status} />
           </div>
         </div>
-      </div>
+      </Modal>
+
       <ReviewModal isOpen={reviewOpen} onClose={() => setReviewOpen(false)} order={order} />
     </>
   );
@@ -133,144 +215,226 @@ const OrderDetailsModal = ({ order, onClose }) => {
 
 const BuyerOrders = () => {
   const toast = useToast();
+  const navigate = useNavigate();
+  const { profile } = useAuth();
+  const { startConversation } = useMessages();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [reordering, setReordering] = useState(false);
 
-  const { orders, totalCount, loading, metrics } = useOrders({
+  const { orders, totalCount, loading, metrics, createOrder } = useOrders({
     role: 'buyer',
     searchQuery,
-    statusFilter
+    statusFilter,
   });
 
+  const handleReorder = async (order) => {
+    setReordering(true);
+    const { data, error } = await createOrder({
+      product_id: order.product_id || null,
+      product_name: order.product_name,
+      quantity: order.quantity,
+      unit_price: order.unit_price,
+      total_price: order.total_price,
+      vendor: order.vendor || undefined,
+      seller_id: order.seller_id || undefined,
+      buyer_company: order.buyer_company || profile?.company_name,
+      shipping_address: order.shipping_address || profile?.location,
+      status: 'processing',
+    });
+    setReordering(false);
+    if (error) {
+      toast.error('Failed to place reorder.');
+    } else {
+      toast.success(`Repeat order ${data?.order_code || ''} placed for ${order.product_name}.`);
+      setSelectedOrder(null);
+    }
+  };
+
+  const handleMessageSupplier = async (order) => {
+    if (!order.seller_id) {
+      toast.info('Supplier contact is not linked to this order.');
+      return;
+    }
+    const { conversation, error } = await startConversation({
+      participantId: order.seller_id,
+      participantName: order.vendor || 'Supplier',
+      contextTag: `Order ${order.order_code || order.id.slice(-6)} · ${order.product_name}`,
+    });
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    setSelectedOrder(null);
+    navigate('/dashboard/buyer/messages', { state: { convId: conversation?.id } });
+  };
+
   const handleExport = () => {
-    exportToCSV(orders, [
-      { key: 'id', label: 'Order ID' },
-      { key: 'vendor', label: 'Supplier' },
-      { key: 'product_name', label: 'Product' },
-      { key: 'status', label: 'Status' },
-      { key: 'total_price', label: 'Price' },
-      { key: 'created_at', label: 'Date' },
-    ], 'my_orders');
-    toast.info('Orders exported as CSV');
+    if (orders.length === 0) {
+      toast.info('No orders available to export.');
+      return;
+    }
+    exportToCSV(
+      orders,
+      [
+        { key: 'order_code', label: 'Order Code' },
+        { key: 'vendor', label: 'Supplier' },
+        { key: 'product_name', label: 'Product' },
+        { key: 'status', label: 'Status' },
+        { key: 'total_price', label: 'Total Price' },
+        { key: 'created_at', label: 'Date' },
+      ],
+      'my_orders'
+    );
+    toast.info('Order history exported to CSV.');
   };
 
   return (
-    <div className="flex flex-col gap-8 w-full h-full">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="flex flex-col gap-6 w-full">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Orders & Tracking</h1>
-          <p className="text-slate-500 font-medium">{loading ? 'Loading orders...' : `Managing your ${totalCount} active and past orders`}</p>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-brand-dark">
+            Purchase Orders
+          </h1>
+          <p className="text-xs sm:text-sm text-brand-dark/60 mt-1">
+            {loading ? 'Loading orders...' : `${totalCount} purchase order${totalCount !== 1 ? 's' : ''} recorded`}
+          </p>
         </div>
-        <button 
+        <button
+          type="button"
           onClick={handleExport}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-slate-200 bg-white text-slate-600 font-bold text-sm hover:bg-slate-50 transition-all shadow-sm"
+          className="btn-tactile min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-brand-dark/12 bg-white text-brand-dark/80 hover:bg-surface-subtle text-xs font-semibold self-start sm:self-auto"
         >
-          <Download size={16} /> Export History
+          <Download size={15} /> Export History
         </button>
       </div>
 
-      {/* Analytics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div className="glass-card p-6 border-l-4 border-l-blue-500 !rounded-2xl shadow-sm bg-white/60">
-          <div className="flex items-center gap-3 text-blue-500 mb-2">
-            <Clock size={20} />
-            <span className="text-[10px] font-black uppercase tracking-widest">In Transit</span>
-          </div>
-          <p className="text-4xl font-black text-slate-800">{metrics.shipped + metrics.processing}</p>
-        </div>
-        <div className="glass-card p-6 border-l-4 border-l-brand-mint !rounded-2xl shadow-sm bg-white/60">
-          <div className="flex items-center gap-3 text-brand-mint mb-2">
-            <CheckCircle2 size={20} />
-            <span className="text-[10px] font-black uppercase tracking-widest">Received</span>
-          </div>
-          <p className="text-4xl font-black text-slate-800">{metrics.delivered}</p>
-        </div>
-        <div className="glass-card p-6 border-l-4 border-l-slate-800 !rounded-2xl shadow-sm bg-white/60">
-          <div className="flex items-center gap-3 text-slate-800 mb-2">
-            <FileText size={20} />
-            <span className="text-[10px] font-black uppercase tracking-widest">Total Spend</span>
-          </div>
-          <p className="text-4xl font-black text-slate-800 truncate">{formatCurrency(metrics.totalRevenue)}</p>
-        </div>
+      {/* KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          title="In Transit / Processing"
+          value={String(metrics.shipped + metrics.processing)}
+          subValue={`${metrics.pending} pending confirmation`}
+          icon={<Clock size={18} />}
+        />
+        <MetricCard
+          title="Delivered"
+          value={String(metrics.delivered)}
+          subValue="Completed shipments"
+          icon={<CheckCircle2 size={18} />}
+        />
+        <MetricCard
+          title="Total Spend"
+          value={formatCurrency(metrics.totalRevenue)}
+          subValue="Across all orders"
+          icon={<IndianRupee size={18} />}
+        />
       </div>
 
-      {/* Orders List */}
-      <div className="glass-card p-6 !rounded-2xl border border-white/80 shadow-sm flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row justify-between gap-4">
-          <div className="flex items-center px-4 py-2 border border-slate-200 rounded-lg focus-within:border-brand-mint bg-white/50 w-full sm:w-80 shadow-sm">
-            <Search size={16} className="text-slate-400 mr-2" />
-            <input 
-              type="text" 
-              placeholder="Search by ID or product..." 
+      {/* Orders Ledger */}
+      <div className="ledger-panel overflow-hidden flex flex-col">
+        <div className="p-4 sm:p-5 border-b border-brand-dark/8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center px-3.5 py-2 bg-surface-subtle border border-brand-dark/12 rounded-xl focus-within:bg-white focus-within:border-brand-mint focus-within:ring-3 focus-within:ring-brand-mint/15 transition-colors w-full lg:w-80">
+            <Search size={15} className="text-brand-dark/40 mr-2 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search by order code or product..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent outline-none text-sm font-medium text-slate-700"
+              className="w-full bg-transparent outline-none text-sm font-medium text-brand-dark placeholder:text-brand-dark/40"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="text-brand-dark/40 hover:text-brand-dark ml-1"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
-          <div className="flex gap-2">
-            {['', 'shipped', 'delivered', 'processing'].map(status => (
-              <button 
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all border ${
-                  statusFilter === status ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-500 border-slate-200 lg:hover:bg-slate-50'
+
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {[
+              { label: 'All', value: '' },
+              { label: 'Processing', value: 'processing' },
+              { label: 'Shipped', value: 'shipped' },
+              { label: 'Delivered', value: 'delivered' },
+            ].map((tab) => (
+              <button
+                type="button"
+                key={tab.value}
+                onClick={() => setStatusFilter(tab.value)}
+                className={`btn-tactile px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border ${
+                  statusFilter === tab.value
+                    ? 'bg-brand-navy text-white border-brand-navy'
+                    : 'bg-surface-subtle text-brand-dark/65 border-brand-dark/8 hover:bg-surface-muted'
                 }`}
               >
-                {status || 'All'}
+                {tab.label}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white/40">
-          <table className="w-full text-left text-sm text-slate-600">
-            <thead className="bg-slate-50/80 border-b border-slate-100 uppercase text-[10px] font-bold text-slate-500 tracking-wider">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-surface-subtle border-b border-brand-dark/8 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-brand-dark/55">
               <tr>
-                <th className="px-6 py-4">Order ID</th>
-                <th className="px-6 py-4">Product / Supplier</th>
-                <th className="px-6 py-4">Amount</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Details</th>
+                <th className="px-5 py-3.5">Order</th>
+                <th className="px-4 py-3.5">Product &amp; Supplier</th>
+                <th className="px-4 py-3.5">Amount</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-brand-dark/6">
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => <TableRowSkeleton key={i} cols={5} />)
               ) : orders.length === 0 ? (
                 <tr>
                   <td colSpan={5}>
-                    <EmptyState 
-                      icon="orders" 
-                      title="No orders found" 
-                      description={searchQuery || statusFilter ? "Try a different search or filter" : "Your order history is empty. Start sourcing from verified suppliers."} 
+                    <EmptyState
+                      icon="orders"
+                      title={searchQuery || statusFilter ? 'No matching orders' : 'No purchase orders yet'}
+                      description={
+                        searchQuery || statusFilter
+                          ? 'Try adjusting your search query or status filter.'
+                          : 'Accepted supplier quotes and repeat orders will appear here with tracking and GST invoices.'
+                      }
                     />
                   </td>
                 </tr>
               ) : (
                 orders.map((order) => (
-                  <tr 
-                    key={order.id} 
+                  <tr
+                    key={order.id}
                     onClick={() => setSelectedOrder(order)}
-                    className="hover:bg-white/60 transition-colors group cursor-pointer"
+                    className="hover:bg-surface-subtle/80 transition-colors group cursor-pointer"
                   >
-                    <td className="px-6 py-5 font-black text-slate-800">#{order.id}</td>
-                    <td className="px-6 py-5">
-                      <div className="flex flex-col">
-                        <span className="font-bold text-slate-800 leading-tight">{order.product_name}</span>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tight mt-0.5">{order.vendor}</span>
+                    <td className="px-5 py-4 font-mono text-xs font-semibold text-brand-dark">
+                      {order.order_code || order.id.slice(-8)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="font-semibold text-brand-dark">{order.product_name}</div>
+                      <div className="text-xs text-brand-dark/55 mt-0.5">
+                        {order.vendor || 'Registered Supplier'} · {order.quantity} units
                       </div>
                     </td>
-                    <td className="px-6 py-5 font-bold text-slate-800">{formatCurrency(order.total_price)}</td>
-                    <td className="px-6 py-5">
-                      <span className={`px-2.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${getStatusColor(order.status)}`}>
-                        {order.status}
+                    <td className="px-4 py-4 font-mono text-xs font-bold text-brand-dark tabular-nums">
+                      {formatCurrency(order.total_price)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={order.status} />
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <span className="inline-flex size-8 items-center justify-center rounded-lg text-brand-dark/45 group-hover:bg-brand-sage-soft group-hover:text-brand-mint-dark transition-colors">
+                        <ChevronRight size={17} />
                       </span>
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      <div className="inline-flex p-1.5 rounded-lg lg:group-hover:bg-brand-mint lg:group-hover:text-white text-slate-400 transition-all">
-                        <ChevronRight size={18} />
-                      </div>
                     </td>
                   </tr>
                 ))
@@ -280,7 +444,24 @@ const BuyerOrders = () => {
         </div>
       </div>
 
-      <OrderDetailsModal order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+      <OrderDetailsModal
+        order={selectedOrder}
+        buyerLocation={profile?.location}
+        onClose={() => setSelectedOrder(null)}
+        onOpenInvoice={(o) => {
+          setSelectedOrder(null);
+          setInvoiceOrder(o);
+        }}
+        onReorder={handleReorder}
+        onMessageSupplier={handleMessageSupplier}
+        reordering={reordering}
+      />
+
+      <GSTInvoiceModal
+        order={invoiceOrder}
+        onClose={() => setInvoiceOrder(null)}
+        buyerProfile={profile}
+      />
     </div>
   );
 };

@@ -1,82 +1,78 @@
-import React, { useRef } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Quote } from 'lucide-react';
+import React from 'react';
+import { Star, BadgeCheck } from 'lucide-react';
 
-gsap.registerPlugin(ScrollTrigger);
-
-const testimonials = [
+const TESTIMONIALS = [
   {
-    quote: "The spatial analytics and direct supplier connections have cut our procurement cycle by 40%. Absolutely game-changing infrastructure.",
-    author: "Elena Rodriguez",
-    role: "Director of Supply Chain, Apex Industries"
+    quote:
+      'Cutting our Grade-A steel pipe sourcing cycle from 11 days down to 36 hours changed how we bid on metro infrastructure tenders.',
+    author: 'Arjun Sharma',
+    role: 'VP Procurement · Arjun Constructions Pvt Ltd',
+    metric: '18% Savings',
   },
   {
-    quote: "We've scaled our B2B export operations tenfold. The platform's verified networking and seamless transactions give us total peace of mind.",
-    author: "James Chen",
-    role: "CEO, GlobalTrade Logistics"
+    quote:
+      'Every buyer inquiry arrives with exact quantities, delivery site, and GST credentials. Our quote-to-order conversion doubled in one quarter.',
+    author: 'Vikram Mehta',
+    role: 'Director · Apex Industrial Supplies',
+    metric: '2.1x Conversion',
   },
   {
-    quote: "A remarkably beautiful yet intensely powerful tool. It handles complex international logistics with the elegance of a consumer app.",
-    author: "Sarah Jenkins",
-    role: "VP Operations, Nexus Corp"
-  }
+    quote:
+      'Having real-time order tracking, supplier messaging, and automated GST invoices in one dashboard saved our ops team 20+ hours weekly.',
+    author: 'Neha Deshmukh',
+    role: 'Head of Sales · VoltGrid Power Systems',
+    metric: '99.4% SLA',
+  },
 ];
 
-const Testimonials = () => {
-  const container = useRef(null);
-
-  useGSAP(() => {
-    const cards = gsap.utils.toArray('.testimonial-card');
-    gsap.from(cards, {
-      y: 100,
-      opacity: 0,
-      rotationX: 45,
-      transformPerspective: 1000,
-      duration: 1,
-      stagger: 0.2,
-      ease: "power3.out",
-      scrollTrigger: {
-        trigger: container.current,
-        start: "top 75%",
-        toggleActions: "play none none reverse"
-      }
-    });
-  }, { scope: container });
-
+export default function Testimonials() {
   return (
-    <section ref={container} className="py-24 relative overflow-hidden bg-brand-light">
-      <div className="absolute -left-40 top-20 w-96 h-96 bg-brand-mint/10 rounded-full blur-[100px] pointer-events-none"></div>
-      
-      <div className="max-w-7xl mx-auto px-8 relative z-10">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl font-extrabold text-brand-dark mb-4">Trusted by Industry Leaders</h2>
-          <p className="text-slate-600 max-w-2xl mx-auto text-lg pt-2">Hear from businesses that have transformed their trade operations through our marketplace.</p>
+    <section id="testimonials" className="py-20 lg:py-26 bg-white border-t border-brand-dark/8">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+          <div className="max-w-xl space-y-3">
+            <span className="font-mono text-xs uppercase tracking-[0.16em] text-brand-mint-dark font-semibold">
+              VERIFIED TRADE PARTNERS
+            </span>
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-brand-dark leading-[1.1]">
+              Trusted by industrial buyers &amp; OEM manufacturers.
+            </h2>
+          </div>
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-sage-soft border border-brand-mint/20 text-xs font-mono font-semibold text-brand-dark">
+            <BadgeCheck className="w-4 h-4 text-brand-mint-dark" />
+            4.9 / 5.0 ACROSS 1,400+ AUDITED ORDERS
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {testimonials.map((item, idx) => (
-            <div 
-              key={idx} 
-              className="testimonial-card glass-card p-10 flex flex-col justify-between isometric-hover relative group cursor-pointer"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {TESTIMONIALS.map((t) => (
+            <article
+              key={t.author}
+              className="card-lift rounded-2xl bg-brand-light border border-brand-dark/10 p-7 flex flex-col justify-between"
             >
-              <div className="absolute top-6 right-6 opacity-10 group-hover:opacity-20 transition-opacity duration-300">
-                <Quote size={80} className="text-brand-mint" />
+              <div>
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex gap-1 text-amber-500">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-4 h-4 fill-current" />
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold text-brand-mint-dark bg-brand-mint/12 px-2.5 py-1 rounded-md">
+                    {t.metric}
+                  </span>
+                </div>
+                <p className="text-sm sm:text-[15px] text-brand-dark/85 leading-relaxed">
+                  &ldquo;{t.quote}&rdquo;
+                </p>
               </div>
-              <p className="text-slate-700 text-lg leading-relaxed mb-8 relative z-10 italic">
-                "{item.quote}"
-              </p>
-              <div className="relative z-10 border-t border-slate-200/50 pt-6 mt-auto">
-                <div className="font-bold text-brand-dark text-lg">{item.author}</div>
-                <div className="text-sm text-brand-mint font-medium">{item.role}</div>
+              <div className="mt-6 pt-4 border-t border-brand-dark/8">
+                <div className="font-display font-bold text-sm text-brand-dark">{t.author}</div>
+                <div className="text-xs text-brand-dark/55 mt-0.5">{t.role}</div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       </div>
     </section>
   );
-};
-
-export default Testimonials;
+}

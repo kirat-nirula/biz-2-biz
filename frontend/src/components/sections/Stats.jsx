@@ -1,58 +1,73 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef } from 'react';
 import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const StatItem = ({ endValue, label, suffix = '+' }) => {
-  const numRef = useRef(null);
+const STATS = [
+  { value: 12400, suffix: '+', label: 'Verified Suppliers', sub: 'GST & ISO audited plants' },
+  { value: 48500, suffix: '+', label: 'Monthly Bulk Orders', sub: 'Escrow-protected volume' },
+  { value: 28, suffix: '', label: 'Industrial Corridors', sub: 'Pan-India freight network' },
+  { value: 99.9, suffix: '%', label: 'Platform Uptime', sub: 'MongoDB Atlas HA cluster', decimals: 1 },
+];
 
-  useGSAP(() => {
-    gsap.from(numRef.current, {
-      innerText: 0,
-      duration: 2,
-      snap: { innerText: 1 },
-      scrollTrigger: {
-        trigger: numRef.current,
-        start: "top 85%",
-        toggleActions: "play none none none"
-      }
-    });
-  });
+export default function Stats() {
+  const sectionRef = useRef(null);
 
-  return (
-    <div className="glass-card-dark p-6 flex flex-col items-center justify-center isometric-hover">
-      <div className="text-5xl font-black text-brand-mint mb-2 flex">
-        <span ref={numRef}>{endValue}</span>{suffix}
-      </div>
-      <div className="text-slate-300 font-medium tracking-wide uppercase text-sm">
-        {label}
-      </div>
-    </div>
+  useGSAP(
+    () => {
+      const counters = sectionRef.current?.querySelectorAll('.stat-counter');
+      counters?.forEach((el) => {
+        const target = parseFloat(el.dataset.target || '0');
+        const decimals = parseInt(el.dataset.decimals || '0', 10);
+        const obj = { val: 0 };
+
+        gsap.to(obj, {
+          val: target,
+          duration: 1.4,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 85%',
+            once: true,
+          },
+          onUpdate: () => {
+            el.textContent = decimals
+              ? obj.val.toFixed(decimals)
+              : Math.round(obj.val).toLocaleString('en-IN');
+          },
+        });
+      });
+    },
+    { scope: sectionRef }
   );
-};
 
-const Stats = () => {
   return (
-    <section className="py-24 bg-brand-dark relative overflow-hidden">
-      {/* Background Graphic */}
-      <div className="absolute inset-0 opacity-10 flex items-center justify-center pointer-events-none">
-        <div className="w-[800px] h-[800px] rounded-full border border-white/20 absolute"></div>
-        <div className="w-[600px] h-[600px] rounded-full border border-white/20 absolute"></div>
-        <div className="w-[400px] h-[400px] rounded-full border border-white/20 absolute"></div>
-      </div>
-      
-      <div className="max-w-7xl mx-auto px-8 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          <StatItem endValue={500} label="Verified Suppliers" suffix="K+" />
-          <StatItem endValue={2} label="Daily Transactions" suffix="M+" />
-          <StatItem endValue={180} label="Countries Served" suffix="" />
-          <StatItem endValue={99} label="Uptime Reliability" suffix="%" />
+    <section id="metrics" ref={sectionRef} className="bg-white border-y border-brand-dark/8 py-16 lg:py-20">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
+          {STATS.map((stat, idx) => (
+            <div
+              key={stat.label}
+              className={`space-y-1.5 ${idx !== 0 ? 'lg:border-l lg:border-brand-dark/10 lg:pl-8' : ''}`}
+            >
+              <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-brand-dark tabular-nums tracking-tight">
+                <span
+                  className="stat-counter"
+                  data-target={stat.value}
+                  data-decimals={stat.decimals || 0}
+                >
+                  {stat.decimals ? stat.value.toFixed(stat.decimals) : stat.value.toLocaleString('en-IN')}
+                </span>
+                <span className="text-brand-mint">{stat.suffix}</span>
+              </div>
+              <div className="font-semibold text-sm text-brand-dark">{stat.label}</div>
+              <div className="text-xs text-brand-dark/55">{stat.sub}</div>
+            </div>
+          ))}
         </div>
       </div>
     </section>
   );
-};
-
-export default Stats;
+}

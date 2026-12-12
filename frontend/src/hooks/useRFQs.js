@@ -1,98 +1,94 @@
-import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-
+import { useState, useCallback, useEffect } from 'react';
+import { api } from '../lib/api';
 
 export const useRFQs = (options = {}) => {
-  const { user, profile } = useAuth();
-  const { role = profile?.role, searchQuery = '', statusFilter = '' } = options;
-
-  const [rfqs, setRFQs] = useState([]);
+  const { searchQuery = '', statusFilter = '' } = options;
+  const [rfqs, setRfqs] = useState([]);
+  const [metrics, setMetrics] = useState({ total: 0, active: 0, quoted: 0, accepted: 0, rejected: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchRFQs = useCallback(async () => {
+  const loadRFQs = useCallback(async () => {
     setLoading(true);
     setError(null);
-
     try {
-      let query = supabase.from('rfqs').select('*');
-      if (role === 'seller') {
-        query = query.eq('seller_id', user.id);
-      } else {
-        query = query.eq('buyer_id', user.id);
-      }
-      if (statusFilter) query = query.eq('status', statusFilter);
-      query = query.order('created_at', { ascending: false });
-
-      const { data, error: fetchErr } = await query;
-      if (fetchErr) throw fetchErr;
-      setRFQs(data || []);
+      const params = new URLSearchParams();
+      if (searchQuery) params.set('search', searchQuery);
+      if (statusFilter) params.set('status', statusFilter);
+      const res = await api.get(`/rfqs?${params.toString()}`);
+      setRfqs(res.data || []);
+      if (res.metrics) setMetrics(res.metrics);
     } catch (err) {
-      console.error('useRFQs fetch error:', err);
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [user, role, searchQuery, statusFilter]);
+  }, [searchQuery, statusFilter]);
 
-  useEffect(() => { fetchRFQs(); }, [fetchRFQs]);
+  useEffect(() => {
+    loadRFQs();
+  }, [loadRFQs]);
 
-  const createRFQ = async (rfqData) => {
+  const grouped = {
+    new: rfqs.filter((r) => r.status === 'new'),
+    review: rfqs.filter((r) => r.status === 'review'),
+    quoted: rfqs.filter((r) => r.status === 'quoted'),
+    accepted: rfqs.filter((r) => r.status === 'accepted'),
+    rejected: rfqs.filter((r) => r.status === 'rejected'),
+  };
+
+  const createRFQ = async (data) => {
     try {
-      const { data, error } = await supabase.from('rfqs').insert({ ...rfqData, buyer_id: user.id }).select().single();
-      if (error) throw error;
-      await fetchRFQs();
-      return { data, error: null };
+      const res = await api.post('/rfqs', data);
+      await loadRFQs();
+      window.dispatchEvent(new Event('biz_notifications_updated'));
+      return { data: res.data, error: null };
     } catch (err) {
       return { data: null, error: err.message };
     }
   };
 
-  const updateRFQStatus = async (rfqId, newStatus, extraData = {}) => {
+  const updateRFQStatus = async (id, newStatus) => {
     try {
-      const { error } = await supabase.from('rfqs').update({ status: newStatus, ...extraData }).eq('id', rfqId);
-      if (error) throw error;
-      await fetchRFQs();
+      const res = await api.patch(`/rfqs/${id}/status`, { status: newStatus });
+      await loadRFQs();
+      return { data: res.data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  };
+
+  const submitQuote = async (id, quoteData) => {
+    try {
+      const res = await api.post(`/rfqs/${id}/quote`, quoteData);
+      await loadRFQs();
+      window.dispatchEvent(new Event('biz_notifications_updated'));
+      return { data: res.data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  };
+
+  const deleteRFQ = async (id) => {
+    try {
+      await api.delete(`/rfqs/${id}`);
+      await loadRFQs();
       return { error: null };
     } catch (err) {
       return { error: err.message };
     }
   };
 
-  const submitQuote = async (rfqId, quoteData) => {
-    return updateRFQStatus(rfqId, 'quoted', {
-      quoted_price: quoteData.quoted_price,
-      delivery_timeline: quoteData.delivery_timeline,
-      notes: quoteData.notes,
-    });
-  };
-
-  // ── Grouped by status for Kanban ──
-  const grouped = {
-    new: rfqs.filter(r => r.status === 'new'),
-    review: rfqs.filter(r => r.status === 'review'),
-    quoted: rfqs.filter(r => r.status === 'quoted'),
-    accepted: rfqs.filter(r => r.status === 'accepted'),
-    rejected: rfqs.filter(r => r.status === 'rejected'),
-  };
-
-  const metrics = {
-    total: rfqs.length,
-    active: rfqs.filter(r => ['new', 'review'].includes(r.status)).length,
-    quoted: rfqs.filter(r => r.status === 'quoted').length,
-    accepted: rfqs.filter(r => r.status === 'accepted').length,
-  };
-
   return {
     rfqs,
     grouped,
-    metrics,
     loading,
     error,
-    refetch: fetchRFQs,
+    metrics,
+    refetch: loadRFQs,
     createRFQ,
     updateRFQStatus,
     submitQuote,
+    deleteRFQ,
   };
 };

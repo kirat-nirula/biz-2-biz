@@ -6,3 +6,10 @@ build/
 .agents/
 .gemini/
 *.log
+
+# Backend & secrets
+backend/.env
+backend/node_modules
+.env
+.env.*
+!.env.example

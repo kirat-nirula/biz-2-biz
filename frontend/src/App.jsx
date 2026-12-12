@@ -1,79 +1,139 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/sections/Footer';
 import Home from './pages/Home';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import DashboardRouter from './pages/dashboard/DashboardRouter';
 import ProtectedRoute from './components/layout/ProtectedRoute';
+import DashboardRouter from './pages/dashboard/DashboardRouter';
 
-// Seller imports
-import SellerOverview from './pages/dashboard/seller/SellerOverview';
-import ProductCatalog from './pages/dashboard/seller/ProductCatalog';
-import SellerInquiries from './pages/dashboard/seller/SellerInquiries';
-import SellerOrders from './pages/dashboard/seller/SellerOrders';
-import SellerCustomers from './pages/dashboard/seller/SellerCustomers';
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const DemoPortal = lazy(() => import('./pages/DemoPortal'));
 
-// Buyer imports
-import BuyerOverview from './pages/dashboard/buyer/BuyerOverview';
-import WishlistGrid from './pages/dashboard/buyer/WishlistGrid';
-import BuyerRFQs from './pages/dashboard/buyer/BuyerRFQs';
-import BuyerOrders from './pages/dashboard/buyer/BuyerOrders';
-import BuyerSuppliers from './pages/dashboard/buyer/BuyerSuppliers';
+// Seller pages
+const SellerOverview = lazy(() => import('./pages/dashboard/seller/SellerOverview'));
+const ProductCatalog = lazy(() => import('./pages/dashboard/seller/ProductCatalog'));
+const SellerInquiries = lazy(() => import('./pages/dashboard/seller/SellerInquiries'));
+const SellerOrders = lazy(() => import('./pages/dashboard/seller/SellerOrders'));
+const SellerCustomers = lazy(() => import('./pages/dashboard/seller/SellerCustomers'));
+const SellerMessages = lazy(() => import('./pages/dashboard/seller/SellerMessages'));
 
-// Layout wrapper for non-dashboard pages to keep Navbar and Footer
+// Buyer pages
+const BuyerOverview = lazy(() => import('./pages/dashboard/buyer/BuyerOverview'));
+const WishlistGrid = lazy(() => import('./pages/dashboard/buyer/WishlistGrid'));
+const BuyerRFQs = lazy(() => import('./pages/dashboard/buyer/BuyerRFQs'));
+const BuyerOrders = lazy(() => import('./pages/dashboard/buyer/BuyerOrders'));
+const BuyerSuppliers = lazy(() => import('./pages/dashboard/buyer/BuyerSuppliers'));
+const BuyerMessages = lazy(() => import('./pages/dashboard/buyer/BuyerMessages'));
+const Settings = lazy(() => import('./pages/dashboard/shared/Settings'));
+
+const PageLoader = () => (
+  <div className="flex items-center justify-center min-h-[50vh]">
+    <div className="w-9 h-9 border-4 border-brand-mint border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
 const PublicLayout = ({ children }) => (
-  <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-mint/30 overflow-x-hidden">
+  <div className="min-h-screen flex flex-col bg-brand-light font-sans selection:bg-brand-mint/25 overflow-x-clip">
     <Navbar />
-    <main className="flex-1 flex flex-col">
-      {children}
-    </main>
+    <main className="flex-1 w-full">{children}</main>
     <Footer />
   </div>
 );
+
+const DashboardIndexRedirect = () => {
+  const { profile } = useAuth();
+  const role = profile?.role === 'seller' ? 'seller' : 'buyer';
+  return <Navigate to={role} replace />;
+};
 
 function App() {
   return (
     <AuthProvider>
       <ToastProvider>
-      <Router>
-        <Routes>
-          {/* Public Routes with Navbar and Footer */}
-          <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
-          <Route path="/login" element={<PublicLayout><Login /></PublicLayout>} />
-          <Route path="/signup" element={<PublicLayout><Signup /></PublicLayout>} />
-          
-          {/* Dashboard Routes (No Navbar/Footer, uses SharedDashboardLayout internally) */}
-          <Route 
-             path="/dashboard" 
-             element={
-               <ProtectedRoute>
-                 <DashboardRouter />
-               </ProtectedRoute>
-             } 
-          >
-            {/* The index routes fallback mapping */}
-            <Route index element={<Navigate to="seller" replace />} />
-            
-            {/* Seller Domain */}
-            <Route path="seller" element={<SellerOverview />} />
-            <Route path="seller/products" element={<ProductCatalog />} />
-            <Route path="seller/inquiries" element={<SellerInquiries />} />
-            <Route path="seller/orders" element={<SellerOrders />} />
-            <Route path="seller/customers" element={<SellerCustomers />} />
+        <Router>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              {/* Public & Separated Demo Sandbox */}
+              <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
+              <Route path="/demo" element={<PublicLayout><DemoPortal /></PublicLayout>} />
+              <Route path="/login" element={<PublicLayout><Login /></PublicLayout>} />
+              <Route path="/signup" element={<PublicLayout><Signup /></PublicLayout>} />
 
-            {/* Buyer Domain */}
-            <Route path="buyer" element={<BuyerOverview />} />
-            <Route path="buyer/wishlist" element={<WishlistGrid />} />
-            <Route path="buyer/rfqs" element={<BuyerRFQs />} />
-            <Route path="buyer/orders" element={<BuyerOrders />} />
-            <Route path="buyer/suppliers" element={<BuyerSuppliers />} />
-          </Route>
-        </Routes>
-      </Router>
+              {/* Protected Production Dashboard */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <DashboardRouter />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<DashboardIndexRedirect />} />
+
+                {/* Seller routes */}
+                <Route
+                  path="seller"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerOverview /></ProtectedRoute>}
+                />
+                <Route
+                  path="seller/products"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><ProductCatalog /></ProtectedRoute>}
+                />
+                <Route
+                  path="seller/inquiries"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerInquiries /></ProtectedRoute>}
+                />
+                <Route
+                  path="seller/orders"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerOrders /></ProtectedRoute>}
+                />
+                <Route
+                  path="seller/customers"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerCustomers /></ProtectedRoute>}
+                />
+                <Route
+                  path="seller/messages"
+                  element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerMessages /></ProtectedRoute>}
+                />
+
+                {/* Buyer routes */}
+                <Route
+                  path="buyer"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><BuyerOverview /></ProtectedRoute>}
+                />
+                <Route
+                  path="buyer/wishlist"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><WishlistGrid /></ProtectedRoute>}
+                />
+                <Route
+                  path="buyer/rfqs"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><BuyerRFQs /></ProtectedRoute>}
+                />
+                <Route
+                  path="buyer/orders"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><BuyerOrders /></ProtectedRoute>}
+                />
+                <Route
+                  path="buyer/suppliers"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><BuyerSuppliers /></ProtectedRoute>}
+                />
+                <Route
+                  path="buyer/messages"
+                  element={<ProtectedRoute allowedRoles={['buyer', 'admin']}><BuyerMessages /></ProtectedRoute>}
+                />
+
+                {/* Shared routes */}
+                <Route path="settings" element={<Settings />} />
+                <Route path="profile" element={<Settings />} />
+              </Route>
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </Router>
       </ToastProvider>
     </AuthProvider>
   );

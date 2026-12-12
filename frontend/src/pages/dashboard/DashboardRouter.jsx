@@ -1,34 +1,32 @@
 import React, { useEffect } from 'react';
-import { useNavigate, Outlet } from 'react-router-dom';
+import { useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import SharedDashboardLayout from '../../components/dashboard/shared/SharedDashboardLayout';
 
 const DashboardRouter = () => {
-  const { user, profile, loading } = useAuth();
+  const { profile, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (loading) return;
 
-    // Check if the user is stuck on /dashboard and redirect them to their specific domain
-    if (window.location.pathname === '/dashboard') {
-      if (profile?.role === 'seller') {
-        navigate('/dashboard/seller', { replace: true });
-      } else {
-        navigate('/dashboard/buyer', { replace: true });
-      }
+    // Only redirect if user is on the bare /dashboard root
+    const isRoot = location.pathname === '/dashboard' || location.pathname === '/dashboard/';
+    if (isRoot) {
+      const role = profile?.role || 'buyer';
+      navigate(`/dashboard/${role}`, { replace: true });
     }
-  }, [loading, profile, navigate]);
+  }, [loading, profile, navigate, location.pathname]);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-brand-light">
-        <div className="w-10 h-10 border-4 border-brand-mint border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-10 h-10 border-4 border-brand-mint border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  // Wraps the nested routes
   return (
     <SharedDashboardLayout>
       <Outlet />

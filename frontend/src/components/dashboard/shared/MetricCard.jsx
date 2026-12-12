@@ -1,19 +1,39 @@
 import React from 'react';
 
-const MetricCard = ({ title, value, subValue, badge, badgeColor, stagger }) => (
-  <div className={`glass-card p-6 flex flex-col border border-white/80 shadow-sm !rounded-2xl ${stagger ? 'stagger-item' : ''}`}>
-    <div className="flex justify-between items-start mb-6">
-      <h3 className="text-[40px] leading-none font-bold text-slate-800">{value}</h3>
-      {badge && (
-        <div className={`px-2 py-1 rounded-md text-xs font-bold ${badgeColor}`}>
-          {badge}
+const MetricCard = ({ title, value, subValue, badge, badgeColor, icon }) => (
+  <div className="ledger-panel card-lift p-5 flex flex-col justify-between gap-4">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-brand-dark/60 mb-1.5 truncate">{title}</p>
+        <p className="font-display font-bold text-2xl sm:text-[1.65rem] leading-tight text-brand-dark tabular-nums tracking-tight truncate">
+          {value}
+        </p>
+      </div>
+      {icon ? (
+        <div className="size-10 rounded-xl bg-brand-sage-soft border border-brand-mint/20 flex items-center justify-center text-brand-mint-dark shrink-0">
+          {icon}
         </div>
-      )}
+      ) : null}
     </div>
-    <div className="mt-auto flex items-center gap-2">
-      <span className="text-sm font-semibold text-slate-600">{title}</span>
-      {subValue && <span className="text-xs text-slate-400 hidden xl:inline ml-auto font-medium">{subValue}</span>}
-    </div>
+
+    {(badge || subValue) && (
+      <div className="pt-3 border-t border-brand-dark/6 flex items-center justify-between gap-2 min-h-[28px]">
+        {badge ? (
+          <span
+            className={`px-2 py-0.5 rounded-md font-mono text-[10.5px] font-semibold shrink-0 ${
+              badgeColor || 'bg-brand-sage-soft text-brand-mint-dark'
+            }`}
+          >
+            {badge}
+          </span>
+        ) : null}
+        {subValue && (
+          <span className="text-xs text-brand-dark/55 font-medium truncate ml-auto">
+            {subValue}
+          </span>
+        )}
+      </div>
+    )}
   </div>
 );
 

@@ -1,20 +1,27 @@
-import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
+import { useState, useCallback, useEffect, useMemo } from 'react';
+import { api } from '../lib/api';
 
-const MOCK_REVIEWS = [
-  { id: 'r1', reviewer_id: 'buyer-001', seller_id: 'seller-001', product_id: '1', rating: 5, comment: 'Excellent quality and fast delivery!', reviewer_name: 'ElectroCorp', created_at: new Date(Date.now() - 86400000).toISOString() },
-  { id: 'r2', reviewer_id: 'buyer-002', seller_id: 'seller-001', product_id: '1', rating: 4, comment: 'Good product, slightly delayed shipment', reviewer_name: 'BuildIt Inc', created_at: new Date(Date.now() - 3 * 86400000).toISOString() },
-  { id: 'r3', reviewer_id: 'buyer-003', seller_id: 'seller-002', product_id: '2', rating: 5, comment: 'Best steel supplier we have worked with', reviewer_name: 'Machinery Hub', created_at: new Date(Date.now() - 5 * 86400000).toISOString() },
-];
+export const computeRatingStats = (list) => {
+  const count = list.length;
+  if (count === 0) {
+    return { average: 0, count: 0, breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } };
+  }
+  const breakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let sum = 0;
+  list.forEach((r) => {
+    const val = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 0)));
+    sum += Number(r.rating) || 0;
+    breakdown[val] = (breakdown[val] || 0) + 1;
+  });
+  return {
+    average: Number((sum / count).toFixed(1)),
+    count,
+    breakdown,
+  };
+};
 
-const isDevMode = (user) => user?.id === 'dev-user-000';
-
-export const useReviews = (options = {}) => {
-  const { user } = useAuth();
-  const { sellerId, productId } = options;
-
-  const [reviews, setReviews] = useState([]);
+export const useReviews = (sellerId) => {
+  const [allReviews, setAllReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -22,51 +29,60 @@ export const useReviews = (options = {}) => {
     setLoading(true);
     setError(null);
     try {
-      if (isDevMode(user)) {
-        let filtered = [...MOCK_REVIEWS];
-        if (sellerId) filtered = filtered.filter(r => r.seller_id === sellerId);
-        if (productId) filtered = filtered.filter(r => r.product_id === productId);
-        setReviews(filtered);
-        setLoading(false);
-        return;
-      }
-
-      let query = supabase.from('reviews').select('*, profiles!reviewer_id(company_name)');
-      if (sellerId) query = query.eq('seller_id', sellerId);
-      if (productId) query = query.eq('product_id', productId);
-      query = query.order('created_at', { ascending: false });
-
-      const { data, error: fetchErr } = await query;
-      if (fetchErr) throw fetchErr;
-      setReviews(data || []);
+      const res = await api.get('/reviews');
+      setAllReviews(res.data || []);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [user, sellerId, productId]);
+  }, []);
 
-  useEffect(() => { fetchReviews(); }, [fetchReviews]);
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
 
-  const createReview = async (reviewData) => {
+  const reviews = useMemo(() => {
+    if (!sellerId) return allReviews;
+    return allReviews.filter((r) => r.seller_id === sellerId);
+  }, [allReviews, sellerId]);
+
+  const stats = useMemo(() => computeRatingStats(reviews), [reviews]);
+
+  const getSellerRating = useCallback(
+    (targetSellerId) => {
+      const sellerReviews = allReviews.filter((r) => r.seller_id === targetSellerId);
+      return computeRatingStats(sellerReviews);
+    },
+    [allReviews]
+  );
+
+  const addReview = async ({ seller_id, product_id = null, rating, comment = '', order_id = null }) => {
     try {
-      if (isDevMode(user)) {
-        const newReview = { id: `r${Date.now()}`, reviewer_id: user.id, created_at: new Date().toISOString(), ...reviewData };
-        MOCK_REVIEWS.unshift(newReview);
-        await fetchReviews();
-        return { data: newReview, error: null };
-      }
-
-      const { data, error } = await supabase.from('reviews').insert({ ...reviewData, reviewer_id: user.id }).select().single();
-      if (error) throw error;
+      const res = await api.post('/reviews', {
+        seller_id,
+        product_id,
+        order_id,
+        rating: Number(rating),
+        comment: comment.trim(),
+      });
       await fetchReviews();
-      return { data, error: null };
+      return { data: res.data, error: null };
     } catch (err) {
       return { data: null, error: err.message };
     }
   };
 
-  const averageRating = reviews.length > 0 ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
-
-  return { reviews, averageRating, totalReviews: reviews.length, loading, error, refetch: fetchReviews, createReview };
+  return {
+    reviews,
+    allReviews,
+    loading,
+    error,
+    averageRating: stats.average,
+    reviewCount: stats.count,
+    ratingBreakdown: stats.breakdown,
+    getSellerRating,
+    refetch: fetchReviews,
+    addReview,
+  };
 };

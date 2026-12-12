@@ -10,15 +10,17 @@ export const exportToCSV = (data, columns, filename = 'export') => {
   // Header row
   const header = columns.map(col => `"${col.label}"`).join(',');
 
-  // Data rows
+  // Data rows (with CSV formula-injection neutralization)
+  const sanitizeCsvCell = (raw) => {
+    let value = raw === null || raw === undefined ? '' : String(raw);
+    if (/^[\s]*[=+\-@\t\r]/.test(value)) {
+      value = `'${value}`;
+    }
+    return value.replace(/"/g, '""');
+  };
+
   const rows = data.map(row =>
-    columns.map(col => {
-      let value = row[col.key];
-      if (value === null || value === undefined) value = '';
-      // Escape quotes in values
-      value = String(value).replace(/"/g, '""');
-      return `"${value}"`;
-    }).join(',')
+    columns.map(col => `"${sanitizeCsvCell(row[col.key])}"`).join(',')
   );
 
   const csvContent = [header, ...rows].join('\n');

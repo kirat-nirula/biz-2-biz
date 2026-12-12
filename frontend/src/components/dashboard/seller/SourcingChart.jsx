@@ -1,26 +1,21 @@
 import React from 'react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-
-const MOCK_CHART_DATA = [
-  { month: 'Mar', rfqs: 8, quotes: 5, revenue: 12000 },
-  { month: 'May', rfqs: 15, quotes: 10, revenue: 28000 },
-  { month: 'Jul', rfqs: 12, quotes: 9, revenue: 22000 },
-  { month: 'Sep', rfqs: 20, quotes: 14, revenue: 38000 },
-  { month: 'Nov', rfqs: 18, quotes: 16, revenue: 45000 },
-  { month: 'Jan', rfqs: 22, quotes: 18, revenue: 52000 },
-];
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { BarChart3 } from 'lucide-react';
+import { formatCurrency } from '../../../utils/exportCSV';
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload || !payload.length) return null;
   return (
-    <div className="bg-white/95 backdrop-blur-md rounded-xl px-4 py-3 shadow-lg border border-slate-100">
-      <p className="text-xs font-bold text-slate-800 mb-2">{label}</p>
+    <div className="bg-brand-navy text-white rounded-xl px-3.5 py-2.5 shadow-lg border border-white/10">
+      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1.5">{label}</p>
       {payload.map((entry, idx) => (
-        <div key={idx} className="flex items-center gap-2 text-xs">
-          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span className="text-slate-600 font-medium">{entry.name}:</span>
-          <span className="font-bold text-slate-800">
-            {entry.name === 'Revenue' ? `₹${entry.value.toLocaleString()}` : entry.value}
+        <div key={idx} className="flex items-center justify-between gap-4 text-xs">
+          <span className="flex items-center gap-1.5 text-slate-300">
+            <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+            {entry.name}
+          </span>
+          <span className="font-mono font-bold tabular-nums text-white">
+            {entry.name === 'Revenue' ? formatCurrency(entry.value) : entry.value}
           </span>
         </div>
       ))}
@@ -28,73 +23,105 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-const SourcingChart = ({ data }) => {
-  const chartData = data && data.length > 0 ? data : MOCK_CHART_DATA;
+const SourcingChart = ({ data = [] }) => {
+  const hasActivity = Array.isArray(data) && data.some((d) => Number(d.revenue) > 0 || Number(d.rfqs) > 0);
 
   return (
-    <div className="lg:col-span-2 glass-card p-6 stagger-item flex flex-col relative overflow-hidden border border-white/80 shadow-sm !rounded-2xl">
-      <div className="flex justify-between items-start mb-4">
+    <div className="ledger-panel p-5 sm:p-6 flex flex-col h-full">
+      <div className="flex justify-between items-start mb-5 gap-3 flex-wrap">
         <div>
-          <h3 className="text-slate-800 text-lg font-bold">Revenue & Activity</h3>
-          <p className="text-xs text-slate-500 mt-1 font-medium">RFQs received vs Revenue generated (6 months)</p>
+          <h2 className="font-display font-bold text-base sm:text-lg text-brand-dark">
+            Revenue &amp; Inquiry Volume
+          </h2>
+          <p className="text-xs text-brand-dark/55 mt-0.5">
+            RFQs received vs order revenue across the last 6 months
+          </p>
         </div>
-        <div className="flex items-center gap-4 text-xs font-semibold text-slate-600 bg-white/60 px-4 py-2 rounded-full border border-slate-200/50 backdrop-blur-md shadow-sm">
-          <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-brand-mint" /> RFQs</div>
-          <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-blue-500" /> Revenue</div>
+        <div className="flex items-center gap-4 text-xs font-medium text-brand-dark/70 bg-surface-subtle px-3.5 py-1.5 rounded-xl border border-brand-dark/8">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-brand-mint" /> RFQs
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-sky-600" /> Revenue
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 h-56 min-h-[220px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-            <defs>
-              <linearGradient id="colorRFQ" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#00C49A" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#00C49A" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-            <XAxis
-              dataKey="month"
-              tickLine={false}
-              axisLine={false}
-              tick={{ fontSize: 11, fontWeight: 600, fill: '#94a3b8' }}
-            />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              tick={{ fontSize: 11, fontWeight: 600, fill: '#94a3b8' }}
-              width={45}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Area
-              type="monotone"
-              dataKey="rfqs"
-              name="RFQs"
-              stroke="#00C49A"
-              strokeWidth={2.5}
-              fill="url(#colorRFQ)"
-              dot={{ r: 4, fill: '#00C49A', strokeWidth: 2, stroke: '#fff' }}
-              activeDot={{ r: 6, fill: '#00C49A', strokeWidth: 3, stroke: '#fff' }}
-            />
-            <Area
-              type="monotone"
-              dataKey="revenue"
-              name="Revenue"
-              stroke="#3B82F6"
-              strokeWidth={2.5}
-              fill="url(#colorRevenue)"
-              dot={{ r: 4, fill: '#3B82F6', strokeWidth: 2, stroke: '#fff' }}
-              activeDot={{ r: 6, fill: '#3B82F6', strokeWidth: 3, stroke: '#fff' }}
-              yAxisId={0}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      {hasActivity ? (
+        <div className="flex-1 h-60 min-h-[230px] min-w-0">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <AreaChart data={data} margin={{ top: 6, right: 8, left: -8, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorRFQ" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#00b386" stopOpacity={0.24} />
+                  <stop offset="95%" stopColor="#00b386" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#0284c7" stopOpacity={0.24} />
+                  <stop offset="95%" stopColor="#0284c7" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(9,30,46,0.07)" vertical={false} />
+              <XAxis
+                dataKey="month"
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: '#64748b' }}
+              />
+              <YAxis
+                yAxisId="left"
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                width={52}
+                tickFormatter={(v) => (v >= 1000 ? `₹${(v / 1000).toFixed(0)}k` : `₹${v}`)}
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                allowDecimals={false}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                width={28}
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Area
+                yAxisId="left"
+                type="monotone"
+                dataKey="revenue"
+                name="Revenue"
+                stroke="#0284c7"
+                strokeWidth={2.2}
+                fill="url(#colorRevenue)"
+                dot={{ r: 3.5, fill: '#0284c7', strokeWidth: 2, stroke: '#fff' }}
+                activeDot={{ r: 5.5, fill: '#0284c7', strokeWidth: 2, stroke: '#fff' }}
+              />
+              <Area
+                yAxisId="right"
+                type="monotone"
+                dataKey="rfqs"
+                name="RFQs"
+                stroke="#00b386"
+                strokeWidth={2.2}
+                fill="url(#colorRFQ)"
+                dot={{ r: 3.5, fill: '#00b386', strokeWidth: 2, stroke: '#fff' }}
+                activeDot={{ r: 5.5, fill: '#00b386', strokeWidth: 2, stroke: '#fff' }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-[230px] rounded-xl border border-dashed border-brand-dark/12 bg-surface-subtle flex flex-col items-center justify-center text-center px-6 py-8">
+          <div className="size-11 rounded-xl bg-white border border-brand-dark/10 flex items-center justify-center text-brand-dark/40 mb-3">
+            <BarChart3 size={20} />
+          </div>
+          <p className="text-sm font-semibold text-brand-dark">No revenue or inquiry history yet</p>
+          <p className="text-xs text-brand-dark/55 mt-1 max-w-xs leading-relaxed">
+            Monthly trends will plot automatically as buyers submit RFQs and complete orders.
+          </p>
+        </div>
+      )}
     </div>
   );
 };
