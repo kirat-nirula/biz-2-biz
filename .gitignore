@@ -1,15 +1,20 @@
 node_modules/
 .env
+.env.*
+!.env.example
 .DS_Store
 dist/
 build/
+*.log
+
+# Agent & IDE tooling
+.agent/
 .agents/
 .gemini/
-*.log
+.windsurf/
+antigravity-awesome-skills/
+skills-lock.json
 
 # Backend & secrets
 backend/.env
 backend/node_modules
-.env
-.env.*
-!.env.example
